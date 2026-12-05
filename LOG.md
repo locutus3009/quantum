@@ -98,3 +98,16 @@ posts `gh pr review` with a separate account's token (`$PAULI_GH_TOKEN`). Withou
 verdict is posted as a comment and the maintainer approves. Pauli approves only on a green
 `make check`, all claims "Not obviously wrong", and nothing required before merge. It reviews
 only the exact PR head commit, and is re-run after every push.
+
+## 2026-12-05 — Review loop: Pauli vs. the trio, in public (supersedes "Pauli as PR approver")
+
+**Kind:** decision
+
+**Details:** There is only one GitHub account, so GitHub-level approval is not used
+(0 required approvals; PRs and conversation resolution are still required, with no admin
+bypass). The `$PAULI_GH_TOKEN` design was dropped. The gate is Pauli's public
+`Decision: APPROVE` comment on the current PR head. Pauli reviews a **fresh clone** of the PR
+head (`scripts/pauli_checkout.sh` → `.pauli/pr-N`; Mathlib is hard-linked when the manifest is
+unchanged: about 5 s to clone and 9 s for `make check`). It posts each round publicly. The trio
+replies publicly, point by point. There is no escalation to the maintainer and no round cap:
+the trio must satisfy Pauli with evidence. The maintainer merges after APPROVE.

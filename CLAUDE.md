@@ -107,18 +107,21 @@ each, about 2 min). **Run it whenever the integrity tooling changes.**
 - Other tools present: `git`, `gh`, `python3`, `curl`.
 - Remote: `git@github.com:locutus3009/quantum.git`. The repository is public (GPLv3).
 - **`main` is protected** (GitHub branch protection, no admin bypass): changes land only
-  through PRs with **1 approving review** and **all conversations resolved**. Force pushes and
-  deletion are disabled. Work on a branch (`<kind>/<topic>`, e.g. `m1/ck-coproduct`,
-  `fix/issue-3`), and push the branch freely. Open a PR with `gh pr create`; reference issues
-  with `Closes #N`. End commit messages with the attribution line required by the harness.
-- **The approving review comes from the Pauli subagent** (§8, §10.4), posted with its own GitHub
-  identity: the token in `$PAULI_GH_TOKEN`, belonging to a separate account with write access
-  to the repo. GitHub rejects approval by the PR author, and the main session pushes as
-  `locutus3009`, so the token must belong to another account. If `$PAULI_GH_TOKEN` is unset,
-  Pauli's verdict is posted as a comment and the maintainer approves by hand.
-- The maintainer merges; do not merge a PR unless the maintainer explicitly asks.
-- Only the main session commits, pushes, opens PRs, and comments. **Subagents never commit or
-  push.** Pauli's `gh pr review` is the single exception to "subagents don't touch GitHub".
+  through PRs, with all conversations resolved. Force pushes and deletion are disabled. GitHub
+  requires no formal approval (there is a single GitHub account). **The gate is Pauli's public
+  `Decision: APPROVE` comment on the current PR head** (§8). Work on a branch (`<kind>/<topic>`,
+  e.g. `m1/ck-coproduct`, `fix/issue-3`), and push the branch freely. Open a PR with
+  `gh pr create`; reference issues with `Closes #N`. End commit messages with the attribution
+  line required by the harness.
+- The maintainer merges a PR after Pauli's APPROVE on its current head. Do not merge yourself
+  unless the maintainer explicitly asks.
+- Only the main session commits, pushes, and opens PRs. **Subagents never commit or push.**
+  The roles' only GitHub write action is a **public comment** on the PR or issue: Pauli's
+  verdicts and the trio's replies (§8).
+- **Every GitHub comment is signed** on its first line, because all comments appear under the
+  one account: `**Pauli:**`, `**Ramanujan:**`, `**Grothendieck:**`, `**Bogolyubov:**`, or
+  `**Claude (main session):**` for anything the main session posts. PR descriptions written by
+  the main session also start with `**Claude (main session):**`.
 
 ### Commands
 
@@ -147,6 +150,8 @@ scripts/check_integrity.sh    integrity checker (5 layers, §2)
 scripts/lint_lean.py          token/import lint
 scripts/AxiomAudit.lean.in    body of the generated Lean library audit
 scripts/test_integrity.sh     negative tests for the integrity checker
+scripts/pauli_checkout.sh     fresh clone of PR #N at its head into .pauli/pr-N (Pauli review)
+.pauli/                       gitignored scratch for Pauli clones and comment bodies
 LOG.md                        refutations, definition changes, decisions (append-only)
 wip/                          proof skeletons with `sorry` (not in the library; `lake env lean wip/X.lean`)
 experiments/<area>/           Ramanujan-role scripts and data (exact arithmetic), with reproduction notes;
@@ -233,19 +238,26 @@ large. Conventions:
 5. Update the milestone tables (here and in `README.md`), the conjecture registry, `LOG.md`,
    and §9.
 6. Commit (role tag, §10), push the branch, and open a PR (`gh pr create`, `Closes #N`).
-7. **Pauli review = PR approval.** With the PR branch checked out and the tree clean, spawn
-   the `pauli` subagent with only the PR number, not your reasoning (§10.4). Pauli either
-   approves or requests changes through `$PAULI_GH_TOKEN`. If the token is unset, post its
-   verdict with `gh pr comment` and leave approval to the maintainer. Then:
-   - append the verdict to `LOG.md` (Kind: `verdict`) in a follow-up commit;
-   - address every point: fix, narrow the claim, or record why not;
-   - resolve the conversations;
-   - **re-run Pauli after every push.** An approval covers only the commit it names, and
-     follow-up commits, the LOG.md one included, need a fresh review. To avoid an endless
-     loop, put the LOG.md entry in the same push as the fixes, before the final review.
-   A "Ganz falsch"/"Falsch" verdict blocks the claim, not necessarily the PR. A PR that
-   *records* a refutation can be approved.
-8. The maintainer merges.
+7. **Review loop: Pauli against the trio, in public.**
+   - **Round K.** Spawn `pauli` with only the PR number (no reasoning, §10.4). It clones the
+     PR head fresh into `.pauli/pr-N` (`scripts/pauli_checkout.sh`), checks it there, and posts
+     `## Pauli review — round K` publicly on the PR, ending in `Decision: APPROVE | REQUEST
+     CHANGES (head <sha>)`.
+   - **On REQUEST CHANGES**, assign each numbered point K.i to a trio role:
+     - data, evidence, predictions, falsifying computations → `ramanujan`;
+     - definitions, statements, framing, renamings, North Star → `grothendieck`;
+     - proofs, formal honesty, tooling → `bogolyubov`.
+     Spawn each role with the PR number and its point numbers. Each role fixes, narrows (the
+     claim, never a definition), or disputes with evidence, and returns its file changes.
+   - The main session commits the changes (role tag, plus LOG.md entries for refutations and
+     narrowings) and pushes. It then sends each role the commit sha, and **each role posts its
+     own public reply** (`## [Role] response to Pauli round K`, point by point).
+   - Run round K+1 on the new head. Repeat.
+   - **No escalation, no round cap.** The only exit is Pauli's APPROVE on the current head (or
+     abandoning the PR, recorded in LOG.md). The maintainer does not arbitrate.
+   - The PR comments are the record of the review. LOG.md receives refutations, narrowings, and
+     decisions inside the fix commits, never as a commit after APPROVE (that would invalidate it).
+8. After APPROVE on the current head, the maintainer merges. Any later push needs a new round.
 
 ## 9. Current state / next steps
 
@@ -257,7 +269,7 @@ _Last updated: 2026-12-05._
   `Quantum/Statements/` added; Pauli made read-only, independent, and the PR reviewer;
   subagents never commit; no-go theorems listed with their hypotheses; bibliography extended
   and verified.
-- `main` is protected; all work goes through PRs (§3, §8).
+- `main` is protected; all work goes through PRs, gated by the public Pauli ↔ trio review loop (§3, §8).
 - Next, Milestone 1: survey Mathlib for rooted trees / planar forests and Hopf algebra
   infrastructure (`Coalgebra`, `Bialgebra`, `HopfAlgebra`, convolution). Then define the
   Connes–Kreimer Hopf algebra of rooted trees (Butcher–Connes–Kreimer), its coproduct via
@@ -376,17 +388,19 @@ mode of this project.**
   SUSY, planarity, or masslessness; parity/chirality (4D 𝒩=8 supergravity is non-chiral);
   dimension-dependence of UV statements (e.g. the critical dimension found for 𝒩=8 at five
   loops); and statements that hold only up to unspecified "technical details".
-- **Never edits the repository.** Pauli returns a structured verdict and edits nothing: no
-  files, no LOG.md, no registry. Its only external action is the PR review below. The caller posts it on the PR, appends it to LOG.md, updates §6 to
+- **Never edits the repository.** Pauli edits nothing: no files, no LOG.md, no registry. Its
+  only write action is its public verdict comment. The caller posts it on the PR, appends it to LOG.md, updates §6 to
   `refuted (see LOG.md)` where applicable, and asks Bogolyubov to formalize a counterexample in
   `Proven/` where feasible. A critic that edits the registry it judges has a conflict of interest.
 - **Independent.** Pauli judges only artifacts: files, Lean, LOG.md, git history, PR diffs.
   **When invoking Pauli, pass only paths, commit hashes, or PR numbers, never your reasoning.**
-  A claim that is not written down in the repository is "Nicht einmal falsch".
-- **PR approver.** Every PR gets a Pauli review before merge (§8). Pauli's only write action
-  is `gh pr review --approve | --request-changes` under its own identity (`$PAULI_GH_TOKEN`). It
-  approves only if `make check` is green, every claim is "Not obviously wrong", and nothing is
-  required before merge.
+  A claim that is not written down in the repository is "Nicht einmal falsch". The trio's public
+  replies are part of the record, but they count only through the evidence they cite.
+- **The PR gate.** Every PR goes through the public review loop of §8. Pauli reviews a fresh
+  clone of the PR head (`.pauli/pr-N`), never the caller's worktree, and posts its verdict
+  publicly. It approves only if `make check` is green there, every claim is "Not obviously
+  wrong", and nothing is required before merge. Nobody overrules Pauli: the trio must
+  convince it with evidence in public replies.
 - No-go theorems are applied only after checking their **hypotheses**. The list with
   hypotheses, and the project-specific killers, are in `.claude/agents/pauli.md`.
 - Reviews Milestone 6: for each bridge, writes where implications (a)/(b)/(c) break.
@@ -419,6 +433,12 @@ before further work builds on it.**
 Ramanujan (data, guess) → Grothendieck (framework, Statement) → Bogolyubov (proof)
         ↑                                                            │
         └──────────── Pauli (counterexample / precision demand) ←────┘
+
+On a PR (public, on GitHub):
+  Pauli round K ──REQUEST CHANGES──▶ trio fixes / narrows / disputes ──▶ push + public replies
+        ▲                                                                     │
+        └─────────────────────────── round K+1 ◀──────────────────────────────┘
+  ... until Pauli: APPROVE (current head) → maintainer merges
 ```
 
 Any role may start the cycle. Roughly one milestone step per session: end in a green

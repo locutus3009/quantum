@@ -66,9 +66,12 @@ make pdf     # manuscript/main.pdf
 
 ## Contributing
 
-`main` is protected: every change lands through a pull request with a green `make check`.
-Each PR also gets a review by the Pauli role (hostile critic, `.claude/agents/pauli.md`) before
-merge. See `CLAUDE.md` §3 and §8.
+`main` is protected: every change lands through a pull request. The merge gate is a
+public review loop on GitHub. The **Pauli** role (a hostile critic, `.claude/agents/pauli.md`)
+reviews a fresh clone of the PR and posts its verdict. The trio (**Ramanujan**,
+**Grothendieck**, **Bogolyubov**) replies point by point (fixed / narrowed / disputed with
+evidence). This repeats until Pauli posts `Decision: APPROVE` on the current head; only then
+is the PR merged. See `CLAUDE.md` §3 and §8.
 
 ## License
 

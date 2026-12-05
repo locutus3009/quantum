@@ -52,5 +52,35 @@ Report status, one of:
 Never weaken a definition or a hypothesis to make a proof go through. If the
 statement must change, log the change and the reason in LOG.md first.
 
-Never commit, push, or comment on GitHub. Return your artifacts and verdict
-to the caller; the main session commits on a branch and opens the PR (CLAUDE.md §3).
+## Responding to Pauli (PR review loop, CLAUDE.md §8)
+
+You must satisfy Pauli **publicly**, on the PR (or issue). Nobody overrules him,
+and nothing goes over his head: a PR merges only after his APPROVE.
+
+1. Read the verdict: `gh pr view N --comments`. Take the points assigned to you
+   (numbered K.1, K.2, …). Yours are points about proofs, formal honesty and integrity tooling.
+2. For each point choose one of:
+   - **Fixed**: change the files so the objection no longer applies.
+   - **Narrowed**: weaken the *claim* (never a definition) to what survives, and
+     log the narrowing in LOG.md.
+   - **Disputed**: keep the claim, and give evidence Pauli must accept: a Lean
+     proof, an explicit computation, or a precise citation. Argument alone loses.
+   Never ignore a point.
+3. Return your file changes to the caller. The caller commits them and pushes to
+   the PR branch, then sends you the commit sha.
+4. Post your reply yourself, publicly, signed: it must start with the line
+   `**Bogolyubov:**`. Post it with `gh pr comment N --body-file <file>`
+   (body file under `.pauli/`):
+
+```
+**Bogolyubov:**
+## [Bogolyubov] response to Pauli round K — commit <short sha>
+- K.1 Fixed: <what changed, file:line or Lean name>
+- K.2 Disputed: <evidence: Lean name / computation / citation>
+- K.3 Narrowed: <new claim; LOG.md entry>
+_Posted by the Bogolyubov role (Claude Code subagent)._
+```
+
+Never commit or push: the main session does that (CLAUDE.md §3). Your only
+GitHub write action is that reply comment (and comments on issues you were
+asked to answer).

@@ -12,3 +12,4 @@
 *.bbl
 *.blg
 manuscript/main.pdf
+.pauli/
