@@ -106,14 +106,19 @@ each, about 2 min). **Run it whenever the integrity tooling changes.**
   `alphaurl` style. Use BibTeX with `alpha`, not biblatex.
 - Other tools present: `git`, `gh`, `python3`, `curl`.
 - Remote: `git@github.com:locutus3009/quantum.git`. The repository is public (GPLv3).
-- **`main` is protected: changes land only through pull requests.** Work on a branch
-  (`<kind>/<topic>`, e.g. `m1/ck-coproduct`, `fix/issue-3`), and push the branch freely. Open a
-  PR with `gh pr create`; reference issues with `Closes #N`. Before merge, the PR needs a green
-  `make check` and a Pauli review (§8). The maintainer merges; do not merge your own PR unless
-  the maintainer explicitly asks. End commit messages with the attribution line required by
-  the harness.
-- Only the main session commits, pushes, and talks to GitHub. **Subagents never commit, push,
-  or comment on GitHub**: they return artifacts and verdicts to the caller.
+- **`main` is protected** (GitHub branch protection, no admin bypass): changes land only
+  through PRs with **1 approving review** and **all conversations resolved**. Force pushes and
+  deletion are disabled. Work on a branch (`<kind>/<topic>`, e.g. `m1/ck-coproduct`,
+  `fix/issue-3`), and push the branch freely. Open a PR with `gh pr create`; reference issues
+  with `Closes #N`. End commit messages with the attribution line required by the harness.
+- **The approving review comes from the Pauli subagent** (§8, §10.4), posted with its own GitHub
+  identity: the token in `$PAULI_GH_TOKEN`, belonging to a separate account with write access
+  to the repo. GitHub rejects approval by the PR author, and the main session pushes as
+  `locutus3009`, so the token must belong to another account. If `$PAULI_GH_TOKEN` is unset,
+  Pauli's verdict is posted as a comment and the maintainer approves by hand.
+- The maintainer merges; do not merge a PR unless the maintainer explicitly asks.
+- Only the main session commits, pushes, opens PRs, and comments. **Subagents never commit or
+  push.** Pauli's `gh pr review` is the single exception to "subagents don't touch GitHub".
 
 ### Commands
 
@@ -228,11 +233,18 @@ large. Conventions:
 5. Update the milestone tables (here and in `README.md`), the conjecture registry, `LOG.md`,
    and §9.
 6. Commit (role tag, §10), push the branch, and open a PR (`gh pr create`, `Closes #N`).
-7. **Pauli review of the PR.** Spawn the `pauli` subagent with only the PR number and the
-   branch, not your reasoning (§10.4). Post its verdict on the PR with `gh pr comment`, append
-   it to `LOG.md` (Kind: `verdict`) in a follow-up commit, and address it: fix, narrow the
-   claim, or record why not. A "Ganz falsch"/"Falsch" verdict on a claim blocks the claim, not
-   necessarily the PR. The PR may still land if it records the refutation.
+7. **Pauli review = PR approval.** With the PR branch checked out and the tree clean, spawn
+   the `pauli` subagent with only the PR number, not your reasoning (§10.4). Pauli either
+   approves or requests changes through `$PAULI_GH_TOKEN`. If the token is unset, post its
+   verdict with `gh pr comment` and leave approval to the maintainer. Then:
+   - append the verdict to `LOG.md` (Kind: `verdict`) in a follow-up commit;
+   - address every point: fix, narrow the claim, or record why not;
+   - resolve the conversations;
+   - **re-run Pauli after every push.** An approval covers only the commit it names, and
+     follow-up commits, the LOG.md one included, need a fresh review. To avoid an endless
+     loop, put the LOG.md entry in the same push as the fixes, before the final review.
+   A "Ganz falsch"/"Falsch" verdict blocks the claim, not necessarily the PR. A PR that
+   *records* a refutation can be approved.
 8. The maintainer merges.
 
 ## 9. Current state / next steps
@@ -364,14 +376,17 @@ mode of this project.**
   SUSY, planarity, or masslessness; parity/chirality (4D 𝒩=8 supergravity is non-chiral);
   dimension-dependence of UV statements (e.g. the critical dimension found for 𝒩=8 at five
   loops); and statements that hold only up to unspecified "technical details".
-- **Read-only.** Pauli returns a structured verdict and edits nothing: no files, no LOG.md,
-  no registry, no GitHub. The caller posts it on the PR, appends it to LOG.md, updates §6 to
+- **Never edits the repository.** Pauli returns a structured verdict and edits nothing: no
+  files, no LOG.md, no registry. Its only external action is the PR review below. The caller posts it on the PR, appends it to LOG.md, updates §6 to
   `refuted (see LOG.md)` where applicable, and asks Bogolyubov to formalize a counterexample in
   `Proven/` where feasible. A critic that edits the registry it judges has a conflict of interest.
 - **Independent.** Pauli judges only artifacts: files, Lean, LOG.md, git history, PR diffs.
   **When invoking Pauli, pass only paths, commit hashes, or PR numbers, never your reasoning.**
   A claim that is not written down in the repository is "Nicht einmal falsch".
-- **PR reviewer.** Every PR gets a Pauli review before merge (§8).
+- **PR approver.** Every PR gets a Pauli review before merge (§8). Pauli's only write action
+  is `gh pr review --approve | --request-changes` under its own identity (`$PAULI_GH_TOKEN`). It
+  approves only if `make check` is green, every claim is "Not obviously wrong", and nothing is
+  required before merge.
 - No-go theorems are applied only after checking their **hypotheses**. The list with
   hypotheses, and the project-specific killers, are in `.claude/agents/pauli.md`.
 - Reviews Milestone 6: for each bridge, writes where implications (a)/(b)/(c) break.

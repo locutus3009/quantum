@@ -86,3 +86,15 @@ lists every role's verdict labels.
   verified against Crossref/arXiv; Cartier DOI added). The milestone-4 wording is unified.
 - **Workflow.** At the maintainer's request, `main` is protected and all changes go through PRs,
   with a Pauli review of every PR before merge.
+
+## 2026-12-05 — Pauli as PR approver
+
+**Kind:** decision
+
+**Details:** The maintainer configured branch protection on `main`: 1 approving review,
+conversation resolution, no admin bypass, no force pushes or deletion. Pauli is the approver.
+GitHub rejects self-approval, and the main session pushes as the repository owner, so Pauli
+posts `gh pr review` with a separate account's token (`$PAULI_GH_TOKEN`). Without it, the
+verdict is posted as a comment and the maintainer approves. Pauli approves only on a green
+`make check`, all claims "Not obviously wrong", and nothing required before merge. It reviews
+only the exact PR head commit, and is re-run after every push.
