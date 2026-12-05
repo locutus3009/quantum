@@ -32,7 +32,7 @@ Work in this order:
    `HopfAlgebra`, convolution, `TensorProduct`, `LaurentSeries`) over custom
    definitions.
 4. Finish. Move the complete proof into `Quantum/Proven/`, add it to the index
-   (`Quantum/Proven.lean`, imports only), and run `make check`. All five layers
+   (`Quantum/Proven.lean`, imports only), and run `make check`. All layers (CLAUDE.md §2)
    must pass. `native_decide` and all metaprogramming (`elab`, `macro`,
    `#eval`, `meta`, …) are forbidden in `Proven/`. The statement you prove
    normally lives in `Quantum/Statements/`; import it, never copy it. A local

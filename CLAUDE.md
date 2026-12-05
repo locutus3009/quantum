@@ -360,7 +360,7 @@ When Pauli objects to infrastructure, prefer narrowing a claim to building more 
 
 - Done: toolchain verified (Lean 4.36.0, Mathlib v4.36.0 cache, pdflatex, bibtex, gh,
   leanchecker); scaffold; manuscript skeleton; research roles (§10) with subagents.
-- Done (issue #1, PR #2): the integrity tooling hardened to six layers (incl. a Lean-parser command allowlist) with 40 negative tests;
+- Done (issue #1, PR #2): the integrity tooling hardened to six layers (incl. a Lean-parser command allowlist) with a negative test suite (§2);
   `Quantum/Statements/` added; Pauli never edits the repository, judges only artifacts, and
   gates every PR through the public review loop (§8);
   subagents never commit; no-go theorems listed with their hypotheses; bibliography extended
