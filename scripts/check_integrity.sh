@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Enforces the integrity rules in CLAUDE.md §2. Exit code is nonzero on any violation.
-# Steps: lint → build → generated Lean library audit → registry vs CLAUDE.md §6 → leanchecker.
+# Steps: lint → build → parse audit → generated Lean library audit → registry vs CLAUDE.md §6
+#        → leanchecker. Which layer is authoritative for which rule: CLAUDE.md §2.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 fail=0
@@ -16,6 +17,28 @@ out=$(lake build 2>&1) || { echo "$out" | grep -vE '^trace'; echo "FAIL: lake bu
 if grep -qE "declaration uses .sorry." <<<"$out"; then
   grep -E "declaration uses .sorry." <<<"$out"; echo "FAIL: sorry in build" >&2; fail=1
 fi
+
+# 2b. PARSE AUDIT (scripts/ParseAudit.lean): every Proven/Statements file is parsed by Lean's
+#     own parser, command by command, in the library's environment (and elaborated after the
+#     check, because notation changes later parsing). Commands must be in an allowlist; known
+#     meta-escape tactics/terms/attributes/options are denied. Authoritative for the
+#     metaprogramming ban (CLAUDE.md §2). Uses the package's leanOptions from lakefile.toml.
+popts=$(python3 -c '
+import tomllib
+def flat(d, p=""):  # TOML dotted keys (pp.unicode.fun) arrive as nested tables
+    for k, v in d.items():
+        yield from flat(v, p + k + ".") if isinstance(v, dict) else [(p + k, v)]
+o = tomllib.load(open("lakefile.toml", "rb")).get("leanOptions", {})
+print(" ".join("-D%s=%s" % (k, str(v).lower() if isinstance(v, bool) else v) for k, v in flat(o)))')
+pfiles=$(for a in Proven Statements; do
+  { find "Quantum/$a" -name '*.lean'; echo "Quantum/$a.lean"; } | sort | sed "s|^|$a:|"; done)
+# One process per file: Lean cannot import a second environment into the same process.
+for pf in $pfiles; do
+  # shellcheck disable=SC2086
+  paudit=$(lake env lean --run scripts/ParseAudit.lean $popts "$pf" 2>&1)
+  grep -q "^PARSE AUDIT OK" <<<"$paudit" || { echo "$paudit" | tail -5; echo "FAIL: parse audit ($pf)" >&2; fail=1; }
+done
+echo "PARSE AUDIT done: $(wc -w <<<"$pfiles") files"
 
 # 3. Library audit in Lean (axioms, transitive imports, orphans, registry, manuscript markers).
 mods=$( { echo Quantum.lean; find Quantum -name '*.lean'; } | sort | sed -e 's|\.lean$||' -e 's|/|.|g')

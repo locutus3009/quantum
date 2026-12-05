@@ -196,5 +196,48 @@ expect "meta definition (META AUDIT)" "META AUDIT FAIL: .*tM is a meta definitio
 printf 'module\npublic import Mathlib.Init\npublic section\ninitialize tRef : IO.Ref Nat ← IO.mkRef 0\nend\n' > Quantum/Proven/T_Meta.lean; addp T_Meta
 expect "initialize (META AUDIT)" "META AUDIT FAIL: .*effectful" 1
 
+# ---- Parse audit (Lean's own parser; authoritative for the metaprogramming ban). Pauli round 2:
+#      run_tac and binder_predicate passed all layers. Each case: once with the lint (early
+#      warning), once with SKIP_LINT=1 (the parse audit alone must catch it).
+rt='module
+public import Mathlib.Init
+public meta import Lean.Elab.Tactic
+public section
+theorem tRt : True := by
+  run_tac do IO.println "run_tac ran"; Lean.Elab.Tactic.evalTactic (← `(tactic| trivial))
+end'
+echo "$rt" > Quantum/Proven/T_Rt.lean; addp T_Rt
+expect "run_tac (lint)" "forbidden .run_tac."
+echo "$rt" > Quantum/Proven/T_Rt.lean; addp T_Rt
+expect "run_tac (PARSE AUDIT)" "PARSE AUDIT FAIL: .*T_Rt.lean:6: forbidden syntax .Lean.Parser.Tactic.runTac." 1
+bp='module
+public import Mathlib.Init
+public section
+binder_predicate x " >>> " y:term => `($x > $y)
+end'
+echo "$bp" > Quantum/Proven/T_Bp.lean; addp T_Bp
+expect "binder_predicate (lint)" "forbidden .binder_predicate."
+echo "$bp" > Quantum/Proven/T_Bp.lean; addp T_Bp
+expect "binder_predicate (PARSE AUDIT)" "binderPredicate. is not in the allowlist" 1
+# Commands the lint used to be the only check for:
+printf 'module\npublic import Mathlib.Init\npublic section\nmacro "tM" : term => `(1)\ndef tUse : Nat := tM\nend\n' > Quantum/Proven/T_Pa.lean; addp T_Pa
+expect "macro (PARSE AUDIT)" "Command.macro. is not in the allowlist" 1
+printf 'module\npublic import Mathlib.Init\npublic section\n#eval IO.println "eval ran"\nend\n' > Quantum/Proven/T_Pa.lean; addp T_Pa
+expect "#eval (PARSE AUDIT)" "Command.eval. is not in the allowlist" 1
+printf 'module\npublic import Mathlib.Init\npublic meta import Lean.Elab.Command\npublic section\nrun_cmd Lean.logInfo "x"\nend\n' > Quantum/Proven/T_Pa.lean; addp T_Pa
+expect "run_cmd (PARSE AUDIT)" "runCmd. is not in the allowlist" 1
+printf 'module\npublic import Mathlib.Init\npublic section\ndef tBe : Nat := by_elab return Lean.mkNatLit 1\nend\n' > Quantum/Proven/T_Pa.lean; addp T_Pa
+expect "by_elab (PARSE AUDIT)" "forbidden syntax .Lean.byElab." 1
+printf 'module\npublic import Mathlib.Init\npublic section\nsimproc tSp (Nat.succ _) := fun _ => return .continue\nend\n' > Quantum/Proven/T_Pa.lean; addp T_Pa
+expect "simproc declaration (PARSE AUDIT)" "Simproc.* is not in the allowlist" 1
+printf 'module\npublic import Mathlib.Util.Notation3\npublic section\nnotation3 "⟪" x "⟫" => x + 1\nend\n' > Quantum/Proven/T_Pa.lean; addp T_Pa
+expect "notation3 (PARSE AUDIT)" "notation3. is not in the allowlist" 1
+printf '%s\ntheorem tThm : True := trivial\nend\n' "$hdr" > Quantum/Statements/T_Thm.lean
+echo "public import Quantum.Statements.T_Thm" >> Quantum/Statements.lean
+expect "theorem in Statements (PARSE AUDIT)" "theorem. in Statements/" 1
+printf 'module\npublic import Quantum.Proven.Smoke\npublic section\ndef tS : Nat := 1\nend\n' > Quantum/Statements/T_Imp.lean
+echo "public import Quantum.Statements.T_Imp" >> Quantum/Statements.lean
+expect "Statements imports Proven (PARSE AUDIT)" "Statements/ must not import Quantum.Proven.Smoke" 1
+
 echo "---- $pass passed, $failn failed"
 [ $failn -eq 0 ]

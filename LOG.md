@@ -191,3 +191,35 @@ starting with a delimiter. That is acceptable for pure-math library code.
 `Quantum/Statements/` is now tracked through a README (git ignores empty directories; point
 1.2). `test_integrity.sh` has 28 cases. A tracked `__pycache__` file, committed by accident,
 is removed and ignored.
+
+## 2026-12-05 — PR #2, Pauli round 2, points 2.1–2.2 and Dijkstra's comment (Bogolyubov)
+
+**Kind:** refutation (of our own tooling) / decision
+
+**Details:**
+- **What failed.** Pauli showed that `run_tac` (arbitrary TacticM/IO inside a proof) and
+  `binder_predicate` passed all layers. The metaprogramming ban was a denylist of words, as the
+  external Dijkstra comment (7444804848) had predicted.
+- **Why the environment check cannot decide it.** The environment check Dijkstra proposed
+  already existed as the META AUDIT, but it cannot be authoritative. In Lean 4.36 a `macro`
+  leaves exactly what `notation` leaves (a meta `ParserDescr` plus a `Macro`), and `#eval`,
+  `run_cmd` and `run_tac` leave nothing.
+- **Decision (2.2, option a): a new layer 3, `scripts/ParseAudit.lean`.** Each Proven/Statements
+  file is parsed by Lean's own parser, command by command, in the library environment with the
+  package's `leanOptions`. Each command is checked before it is elaborated, against a command
+  allowlist (closed by construction) and a denylist of tactic, term, attribute, modifier and
+  option kinds.
+- **Limit.** A tactic or term elaborator that is not on the denylist and runs meta code would
+  pass layer 3. Kernel soundness rests on the axiom audit and leanchecker, not on this list.
+  CLAUDE.md §2 now has a layer-authority table.
+- **Bans.** `notation3` (it generates a delaborator), `simproc`/`dsimproc`, `by_elab` and
+  `binder_predicate` are banned. Adding to the allowlist is a policy change: it needs a LOG.md
+  entry and a Pauli review.
+- **Hard parts.** Lean cannot import two environments in one process, so the audit runs one
+  process per file. Without the lakefile `leanOptions`, a Mathlib file failed to elaborate.
+- **Measured cost.** Of 150 random Mathlib math files, 128 pass unchanged.
+- **Checkout script.** `pauli_checkout.sh` now says plainly that `.lake/packages` is hard-linked,
+  and it refuses to link unless the packages match the manifest and nothing needs rebuilding.
+- **Tests.** `test_integrity` has 40 cases.
+- **Process.** The main session now reads the whole PR record before routing each round
+  (CLAUDE.md §8). The Dijkstra comment was initially missed because only Pauli's report was read.

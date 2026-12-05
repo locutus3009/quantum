@@ -46,7 +46,7 @@ Quantum/Statements/    precise claims as `def …Statement : Prop` (definitions 
 Quantum/Proven/        fully proven results: no sorry/admit/user axioms (machine-audited)
 Quantum/Conjectures/   open hypotheses as named axioms (each listed in CLAUDE.md)
 manuscript/            human-readable LaTeX manuscript (pdflatex + bibtex)
-scripts/               integrity checker (lint, build, Lean audit, registry, leanchecker) + negative tests
+scripts/               integrity checker (lint, build, parse audit, Lean audit, registry, leanchecker) + negative tests
 wip/                   proof skeletons with sorry (outside the library)
 experiments/           exact-arithmetic data and scripts (Ramanujan role)
 .claude/agents/        role subagents
@@ -60,7 +60,7 @@ Requirements: Lean **4.36.0** (`lean`, `lake` on `PATH`), `pdflatex`, `bibtex`, 
 
 ```sh
 make cache   # download prebuilt Mathlib (≈ 5 GB in .lake/), once after cloning
-make check   # lint + build + Lean audit + registry + kernel re-check (leanchecker)
+make check   # lint + build + parse audit (Lean-parser allowlist) + Lean audit + registry + leanchecker
 make pdf     # manuscript/main.pdf
 ```
 

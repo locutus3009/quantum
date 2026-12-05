@@ -54,9 +54,21 @@ Keep this table, the one in `README.md`, and the manuscript chapter "Status" sec
   they need): **definitions only, no theorems, no axioms, no `sorry`**. It is audited like
   `Proven`, may be imported by both `Proven` and `Conjectures`, and imports neither of them.
   Any role may write here.
-- `Proven/` and `Statements/` are pure mathematics: no metaprogramming (`elab`, `macro`,
-  `syntax`, `meta`, `#eval`, `run_cmd`, `unsafe`, `extern`, `implemented_by`, `initialize`,
-  `debug.skipKernelTC`, `native_decide`). These are routes around the kernel.
+- `Proven/` and `Statements/` are pure mathematics: no metaprogramming. Only the commands on the
+  **allowlist** in `scripts/ParseAudit.lean` (`commandAllow`) may appear. These are
+  declarations (`def`, `theorem`, `lemma`, `instance`, `structure`, …), `section`/`namespace`/`end`,
+  `open`, `variable`, `universe`, `set_option`, `attribute`, `… in`, `mutual`, `deriving instance`,
+  `notation`/`infix`/`prefix`/`postfix`, Mathlib's `alias`, `assert_not_exists`,
+  `initialize_simps_projections`, `scoped[NS]` and `add_decl_doc`. Everything else is banned,
+  including `elab`, `macro`, `syntax`, `#eval`, `run_cmd`, `initialize`, `binder_predicate`,
+  `simproc`/`dsimproc`, `declare_syntax_cat`, `notation3` and any command a future import adds.
+  Banned inside declarations: `run_tac`, `by_elab`, syntax quotations, `native_decide`, the
+  `unsafe`/`meta` modifiers, `@[extern]`, `@[implemented_by]`, `@[csimp]`, attributes that
+  register meta code, and `set_option debug.*`. These are routes around the kernel or into
+  arbitrary code at build time. Adding a command to the allowlist is a policy change: it needs a
+  LOG.md entry and Pauli's review. `notation3` is banned, not argued harmless: it generates a
+  delaborator, i.e. meta code. Plain `notation` generates only a parser description and a
+  syntax-to-syntax macro.
 - Open hypotheses live in `Quantum/Conjectures/` as **named axioms**. Each is listed in §6
   below with its status and literature source.
 - **Never weaken a definition to make a proof go through.** If a definition changes, record
@@ -67,14 +79,25 @@ Keep this table, the one in `README.md`, and the manuscript chapter "Status" sec
   `Bialgebra`, `Coalgebra`, `LieAlgebra`, `TensorProduct`, `MvPolynomial`, `FreeAlgebra`,
   convolution product, `riemannZeta`. Search Mathlib before defining anything.
 
-Enforcement: `make check` (= `scripts/check_integrity.sh`) has five independent layers:
+Enforcement: `make check` (= `scripts/check_integrity.sh`) has six layers:
 1. **Lint** (`scripts/lint_lean.py`): a **fail-closed lexer** modelled on Lean 4.36's tokenizer
    (char literals, raw strings, escapes, Lean's nested-comment rule, `«…»` identifiers).
    Wherever a token boundary would depend on the token table, it reports an error instead of
-   guessing. It enforces token bans per directory (above), forbidden imports in any syntax (`public`/`meta`/`all` variants, root
-   `Quantum`), public-only axioms in `Conjectures`, and index files containing only imports.
+   guessing. It enforces token bans per directory (above), forbidden imports in any syntax
+   (`public`/`meta`/`all` variants, root `Quantum`), public-only axioms in `Conjectures`, and
+   index files containing only imports. A fast early warning with readable messages; see the
+   authority table below.
 2. **Build**: `lake build`, failing on any ``declaration uses `sorry` `` warning.
-3. **Lean library audit**: generated `.lake/AxiomAudit.lean` = `import all` of every library
+3. **Parse audit** (`scripts/ParseAudit.lean`, run with `lake env lean --run`, one process per
+   file): every `Proven`/`Statements` file is parsed by **Lean's own parser**, command by command,
+   in the library's environment, with the package's `leanOptions`. Each command is checked
+   before it is elaborated, so a banned command is never run by the audit. Every syntax node
+   whose kind is in the `command` category must be on `commandAllow`. Tactic, term,
+   attribute, modifier and option kinds are checked against a denylist (`denyKinds`,
+   `denyAttrs`, `denyOptions`). Direct imports are checked, and in `Statements` so is "no
+   `theorem`/`lemma`/`axiom`". Parse or elaboration errors fail. Cost: the
+   `Proven`/`Statements` files are elaborated a second time.
+4. **Lean library audit**: generated `.lake/AxiomAudit.lean` = `import all` of every library
    module + `scripts/AxiomAudit.lean.in`. It checks:
    - every constant in `Proven`/`Statements`, private ones included, uses only `propext`,
      `Classical.choice`, `Quot.sound`;
@@ -85,16 +108,42 @@ Enforcement: `make check` (= `scripts/check_integrity.sh`) has five independent 
    - **TOKEN AUDIT**: the lexer's one token-table assumption (`DELIM_NEXT`, from
      `lint_lean.py --lean-delims`) is checked against Lean's real token table, with scoped tokens
      activated;
-   - **META AUDIT**: an environment-level ban, independent of the lexer, on `unsafe`, `@[extern]`,
-     `@[implemented_by]`, IO/elaborator-typed constants, and `meta` definitions other than those
-     `notation` generates. Limit: `macro`, `#eval` and `run_cmd` leave no trace it can see; only
-     the lint catches them.
-4. **Registry**: the fully qualified axioms of `Quantum.Conjectures.*`, collected from the Lean
+   - **META AUDIT**: an environment-level ban on `unsafe`, `@[extern]`, `@[implemented_by]`,
+     IO/elaborator-typed constants, and `meta` definitions other than those `notation`
+     generates.
+5. **Registry**: the fully qualified axioms of `Quantum.Conjectures.*`, collected from the Lean
    environment, must equal the first column of the §6 table, parsed from that table only.
-5. **Kernel re-check**: `leanchecker` (bundled with Lean 4.36) replays every non-index module
+6. **Kernel re-check**: `leanchecker` (bundled with Lean 4.36) replays every non-index module
    through the kernel. It catches declarations that were added without kernel checking.
 
-`scripts/test_integrity.sh` is a regression suite of 28 negative tests (one injected violation
+**Layer authority.** For each rule, one layer is authoritative: the rule holds if and only if
+that layer passes. The other layers listed are early warnings: they give faster or more readable
+failures, and a pass from them proves nothing.
+
+| Rule | Authoritative | Early warning only |
+|---|---|---|
+| Kernel soundness of `Proven`/`Statements` (only standard axioms) | 4 axiom audit **and** 6 leanchecker | 1 lint (`axiom`, `native_decide`), 4 META AUDIT |
+| No `sorry`/`admit` | 2 build warning + 4 axiom audit (`sorryAx`) | 1 lint, 3 parse audit |
+| No metaprogramming (commands) | 3 parse audit (allowlist) | 1 lint, 4 META AUDIT |
+| No meta escapes inside proofs (`run_tac`, `by_elab`, …) | 3 parse audit (denylist; see limit below) | 1 lint |
+| `unsafe`, `@[extern]`, `@[implemented_by]`, meta defs | 3 parse audit **and** 4 META AUDIT (independent) | 1 lint |
+| `debug.skipKernelTC` and other `debug.*` options | 6 leanchecker (soundness), 3 parse audit (rule) | 1 lint |
+| `Statements`: definitions only | 3 parse audit | 1 lint |
+| No `Conjectures` import in `Proven`/`Statements` | 4 audit (transitive) | 1 lint, 3 parse audit (direct) |
+| `Statements` does not import `Proven`; nobody imports root `Quantum` | 3 parse audit (direct imports, every file) | 1 lint |
+| Axioms in `Conjectures` are public and registered | 4 audit + 5 registry | 1 lint (private axioms) |
+| No orphan files; manuscript markers | 4 audit | — |
+| Index files contain only imports | 1 lint | — |
+| The lexer's token-table assumption | 4 TOKEN AUDIT | — |
+
+Limit, stated plainly: inside declarations the parse audit uses a *denylist* of tactic/term
+kinds, because a full allowlist of Mathlib's tactics is impractical. A tactic or term elaborator
+that is not on the list and runs user-supplied meta code would pass layer 3. Kernel soundness
+does not depend on this list: layers 4 and 6 check the resulting declarations whatever produced
+them. The command allowlist does not have this limit, because a new escape hatch arrives as a new
+command and is rejected by construction.
+
+`scripts/test_integrity.sh` is a regression suite of 40 negative tests (one injected violation
 each, about 2 min). **Run it whenever the integrity tooling changes.**
 
 **Run `make check` before every commit. Never commit a failing check.**
@@ -138,7 +187,7 @@ each, about 2 min). **Run it whenever the integrity tooling changes.**
 ```sh
 make cache   # fetch Mathlib oleans
 make lean    # lake build
-make check   # lint + build + Lean audit + registry + leanchecker  (required before commit)
+make check   # lint + build + parse audit + Lean audit + registry + leanchecker  (required before commit)
 make test-integrity   # negative tests of the integrity tooling (when tooling changes)
 make pdf     # manuscript/main.pdf (pdflatex, bibtex, pdflatex ×2)
 lake env lean path/to/File.lean   # check a single file
@@ -185,7 +234,7 @@ with `ORPHAN FAIL`.
 - Helpers used inside an `elab` in a module must be `meta def`. (This applies only to tooling;
   metaprogramming is banned in the library, §2.)
 - `native_decide` is **forbidden** in `Proven/` and `Statements/`: it adds the axiom
-  `Lean.ofReduceBool`, and both the lint and the audit fail. Use `decide` (with `set_option maxRecDepth` if needed) or a real proof. It is
+  `Lean.ofReduceBool`, and the lint, the parse audit and the axiom audit fail. Use `decide` (with `set_option maxRecDepth` if needed) or a real proof. It is
   fine in `wip/` and `experiments/`.
 - `autoImplicit` is off (set in `lakefile.toml`).
 - Namespaces: `Quantum.<Area>.…`. One topic per file. Each file opens with a module docstring
@@ -203,6 +252,15 @@ with `ORPHAN FAIL`.
 - `leanchecker` (`/opt/lean/bin/leanchecker`, run via `lake env`) segfaults on
   declaration-free modules (the index files). That is why index files must contain only imports.
 - Lean `info:` messages from `lake env lean` are printed without a file prefix.
+- If the parse audit rejects a command you need (layer 3 in §2), do not work around it. Propose
+  adding it to `commandAllow` in `scripts/ParseAudit.lean`, with a LOG.md entry and Pauli's
+  review. `--kinds` prints the syntax kind of each command.
+- Review clones (`scripts/pauli_checkout.sh`, `.pauli/pr-N`): the source tree is a fresh GitHub
+  clone at the PR head. `.lake/packages` (Mathlib sources and oleans) is **shared** with the
+  caller's worktree by hard links, not downloaded fresh. The script refuses to link if a package
+  is not at the manifest revision or has modified sources. It also refuses if a dependency module
+  the PR imports would have to be rebuilt, because that rebuild would write into the shared
+  files. The clone's own `.lake/build` is not shared.
 - Remove `Quantum/Proven/Smoke.lean` once real content exists. Update the manuscript
   reference in ch. 04 when you do.
 
@@ -257,6 +315,11 @@ large. Conventions:
      threads** (`scripts/gh_threads.sh inline`). The trio replies inside each thread
      (`gh_threads.sh reply`). **Only Pauli resolves threads** (`gh_threads.sh resolve`), and
      branch protection ("conversations resolved") blocks the merge until it has.
+   - **Before routing, read the whole record yourself**, not just Pauli's report: every PR
+     comment (`gh pr view N --comments`), every review, and every inline thread
+     (`scripts/gh_threads.sh list-all N`), external ones included (§11). Every substantive
+     external comment gets a signed answer from the role it concerns in the same round, even
+     when Pauli has not adopted it.
    - **On REQUEST CHANGES**, assign each numbered point K.i to a trio role:
      - data, evidence, predictions, falsifying computations → `ramanujan`;
      - definitions, statements, framing, renamings, North Star → `grothendieck`;
@@ -279,7 +342,7 @@ _Last updated: 2026-12-05._
 
 - Done: toolchain verified (Lean 4.36.0, Mathlib v4.36.0 cache, pdflatex, bibtex, gh,
   leanchecker); scaffold; manuscript skeleton; research roles (§10) with subagents.
-- Done (issue #1, PR #2): the integrity tooling hardened to five layers with 28 negative tests;
+- Done (issue #1, PR #2): the integrity tooling hardened to six layers (incl. a Lean-parser command allowlist) with 40 negative tests;
   `Quantum/Statements/` added; Pauli never edits the repository, judges only artifacts, and
   gates every PR through the public review loop (§8);
   subagents never commit; no-go theorems listed with their hypotheses; bibliography extended

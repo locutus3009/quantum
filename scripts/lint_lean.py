@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Token-level lint for the Quantum library (CLAUDE.md §2, §5).
 
+Role: a fast early warning with readable messages. It is the authoritative layer only for the
+import rules and the index-file shape; the metaprogramming ban is enforced authoritatively by
+the PARSE AUDIT (scripts/ParseAudit.lean, Lean's own parser), and kernel soundness by the axiom
+audit and leanchecker. See the layer-authority table in CLAUDE.md §2.
+
 Comments, docstrings and string/char literals are removed by a lexer that follows Lean's own
 tokenizer (Lean/Parser/Basic.lean: `whitespace`, `finishCommentBlock`, `tokenFnAux`,
 `strLitFnAux`, `charLitFnAux`, `rawStrLitFnAux`, `identFnAux`), so prose may mention forbidden
@@ -44,7 +49,11 @@ META = ["elab", "elab_rules", "macro", "macro_rules", "syntax",
         "unsafe", "implemented_by", "extern", "initialize", "builtin_initialize",
         "run_cmd", "run_elab", "run_meta", "#eval", "#exit", "meta",
         "debug.skipKernelTC", "Lean.ofReduceBool", "ofReduceBool", "ofReduceNat",
-        "trustCompiler", "native_decide", "decide!"]
+        "trustCompiler", "native_decide", "decide!",
+        # added after Pauli round 2 (PR #2); the PARSE AUDIT is authoritative, this is an
+        # early warning with a readable message
+        "run_tac", "by_elab", "binder_predicate", "simproc", "dsimproc", "simproc_decl",
+        "dsimproc_decl", "declare_syntax_cat", "notation3"]
 PROOF_HOLES = ["sorry", "admit"]
 
 RULES = {
