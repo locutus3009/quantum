@@ -151,6 +151,7 @@ scripts/lint_lean.py          token/import lint
 scripts/AxiomAudit.lean.in    body of the generated Lean library audit
 scripts/test_integrity.sh     negative tests for the integrity checker
 scripts/pauli_checkout.sh     fresh clone of PR #N at its head into .pauli/pr-N (Pauli review)
+scripts/gh_threads.sh         inline review threads: post (Pauli), list, reply (trio), resolve (Pauli)
 .pauli/                       gitignored scratch for Pauli clones and comment bodies
 LOG.md                        refutations, definition changes, decisions (append-only)
 wip/                          proof skeletons with `sorry` (not in the library; `lake env lean wip/X.lean`)
@@ -242,7 +243,10 @@ large. Conventions:
    - **Round K.** Spawn `pauli` with only the PR number (no reasoning, §10.4). It clones the
      PR head fresh into `.pauli/pr-N` (`scripts/pauli_checkout.sh`), checks it there, and posts
      `## Pauli review — round K` publicly on the PR, ending in `Decision: APPROVE | REQUEST
-     CHANGES (head <sha>)`.
+     CHANGES (head <sha>)`. Points about specific lines may also be posted as **inline review
+     threads** (`scripts/gh_threads.sh inline`). The trio replies inside each thread
+     (`gh_threads.sh reply`). **Only Pauli resolves threads** (`gh_threads.sh resolve`), and
+     branch protection ("conversations resolved") blocks the merge until it has.
    - **On REQUEST CHANGES**, assign each numbered point K.i to a trio role:
      - data, evidence, predictions, falsifying computations → `ramanujan`;
      - definitions, statements, framing, renamings, North Star → `grothendieck`;

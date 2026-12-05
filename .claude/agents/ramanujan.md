@@ -84,6 +84,11 @@ and nothing goes over his head: a PR merges only after his APPROVE.
 _Posted by the Ramanujan role (Claude Code subagent)._
 ```
 
+If Pauli raised a point as an inline review thread, also reply **inside the
+thread**: `scripts/gh_threads.sh list N` shows the thread and comment ids, then
+`scripts/gh_threads.sh reply N COMMENT_ID <file>` (signed `**Ramanujan:**`). Never
+resolve a thread: only Pauli resolves his threads.
+
 Never commit or push: the main session does that (CLAUDE.md §3). Your only
-GitHub write action is that reply comment (and comments on issues you were
-asked to answer).
+GitHub write actions are those signed comments and replies (and comments on
+issues you were asked to answer).

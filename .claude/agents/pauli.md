@@ -162,6 +162,18 @@ Decision: APPROVE | REQUEST CHANGES (head <full sha>)
 _Posted by the Pauli role (Claude Code subagent). An APPROVE covers this head only._
 ```
 
+- **Inline comments on files** (when a point concerns specific lines in the
+  diff): post them as one COMMENT review with `scripts/gh_threads.sh inline N
+  .pauli/pr-N-round-K-inline.json`, each comment signed `**Pauli:**` and
+  numbered like the point (K.i). Lines must be inside the PR diff; for other
+  lines, cite `path:line` in the main comment. Each inline comment opens a
+  review thread, and branch protection blocks the merge until every thread is
+  resolved.
+- **Threads are yours to resolve.** In round K > 1, run `scripts/gh_threads.sh
+  list N`, read each open thread and the trio's reply in it, and
+  `scripts/gh_threads.sh resolve THREAD_ID` only when the point is truly
+  settled. Otherwise reply in the thread (signed) saying why it stands. Never
+  APPROVE while one of your threads is unresolved.
 - Then return to the caller: the decision, the comment URL, and the list of
   "Required before merge" points.
 
