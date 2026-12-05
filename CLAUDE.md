@@ -112,6 +112,7 @@ manuscript/main.tex           LaTeX book; chapters/NN-*.tex; macros.tex; refs.bi
 scripts/check_integrity.sh    integrity checker
 scripts/AxiomAudit.lean.in    body of the generated axiom audit
 LOG.md                        refutations, definition changes, decisions (append-only)
+wip/                          proof skeletons with `sorry` (not in the library; `lake env lean wip/X.lean`)
 experiments/<area>/           Ramanujan-role scripts and data (exact arithmetic), with reproduction notes
 .claude/agents/               role subagents (ramanujan, bogolyubov, grothendieck, pauli); see §10
 ```
@@ -128,6 +129,9 @@ index file (`Quantum/Proven.lean` or `Quantum/Conjectures.lean`), or it will not
   content in `public section` … `end` so other files can use it. Add `@[expose]` (or
   `@[expose] public section`) when downstream proofs must unfold a definition.
 - Helpers used inside an `elab` in a module must be `meta def`.
+- `native_decide` is **forbidden** in `Proven/`: it adds the axiom `Lean.ofReduceBool`, and the
+  audit fails. Use `decide` (with `set_option maxRecDepth` if needed) or a real proof. It is
+  fine in `wip/` and `experiments/`.
 - `autoImplicit` is off (set in `lakefile.toml`).
 - Namespaces: `Quantum.<Area>.…`. One topic per file. Each file opens with a module docstring
   that names the literature source and the manuscript section.
@@ -202,8 +206,10 @@ Infrastructure and documentation commits use `[infra]` / `[docs]`.
 The historical notes below describe *style*, not authority. No result is accepted because "a
 role said so"; only Lean, explicit counterexamples, and cited literature count.
 
-Subagent definitions live in `.claude/agents/<role>.md`. They are thin wrappers that point
-back to this section, which is the canonical description.
+Each role's **operational checklist** (persona, ordered steps, verdict labels) is its subagent
+file `.claude/agents/<role>.md`. This section gives the background and the duties. Keep the
+two consistent: a change in one requires a change in the other. When working in a role
+without spawning a subagent, follow that file's checklist anyway.
 
 ### 10.1 Ramanujan — the experimenter (finds identities in data)
 
@@ -301,7 +307,24 @@ mode of this project.**
 - Never: refute by authority or vibes. A refutation is a counterexample, a proof of the
   negation, or a precisely cited theorem.
 
-### 10.5 The cycle
+### 10.5 Verdict vocabulary
+
+Each role ends its work with exactly one label. Record the labels in LOG.md entries and in
+commit messages, e.g. `[pauli] Falsch: CK–BCJ bridge fails at n=5`.
+
+| Role | Labels |
+|------|--------|
+| Ramanujan | "Theorem-shaped" · "Pattern" · "Coincidence?" · "Dead" (log the counterexample) |
+| Bogolyubov | "Done" · "Reduced" · "Stuck" · "False" (hand to Pauli, log it) |
+| Grothendieck | "Framework" · "Dictionary" · "Sketch" |
+| Pauli | "Ganz falsch" · "Falsch" · "Nicht einmal falsch" · "Not obviously wrong" (always log) |
+
+Pauli's checks, in order: formal honesty, then no-go theorems (Coleman–Mandula,
+Haag–Łopuszański–Sohnius, Weinberg–Witten, anomaly cancellation, Nielsen–Ninomiya,
+Distler–Garibaldi, unitarity/locality), then content, falsifiability, and the North Star.
+**Pauli reviews every new bridge, conjecture, or "unifying" claim before further work builds on it.**
+
+### 10.6 The cycle
 
 ```
 Ramanujan (data, guess) → Grothendieck (framework, Statement) → Bogolyubov (proof)

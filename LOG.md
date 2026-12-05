@@ -40,3 +40,14 @@ rules. Subagents are in `.claude/agents/`, and commit messages carry a role tag.
 survey for the role descriptions found convolution on coalgebras and Hopf algebras, pre-Lie
 algebras, free Lie algebras and `RingTheory/Grassmannian`, but no CK rooted trees, positroids,
 word shuffles or polylogarithms. sympy is not installed, so experiments use Python `fractions`.
+
+## 2026-12-05 — Role agents extended
+
+**Kind:** decision
+
+**Details:** All four `.claude/agents/*.md` files now follow the user-supplied Pauli format:
+a persona, an ordered checklist, a fixed verdict vocabulary, and recording rules. The Pauli
+text is the user's, with pointers added to `make check`, the `native_decide` ban, and the
+§6 status update. Ramanujan, Bogolyubov and Grothendieck were written to match it. Added
+`wip/` (sorry-allowed skeletons outside the library) and `experiments/`. CLAUDE.md §10.5
+lists every role's verdict labels.
