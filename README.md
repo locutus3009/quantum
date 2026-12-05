@@ -27,7 +27,7 @@ Every milestone must end in compiled Lean with no `sorry`.
 | 1 | Connes–Kreimer: Hopf algebra of rooted trees / graphs, antipode, Birkhoff decomposition | not started |
 | 2 | Colour–kinematics: tree-level BCJ for small *n*; self-dual YM kinematic algebra | not started |
 | 3 | Positive geometry: canonical forms of simplices/polytopes; amplituhedron for m=1 or n=4 | not started |
-| 4 | Motivic: MZVs, Goncharov–Brown coaction, known identities | toolchain check only (ζ(2)=π²/6) |
+| 4 | Motivic: MZVs, Goncharov–Brown coaction, known identities | toolchain smoke test only (ζ(2)=π²/6) |
 | 5 | Bridges between any two of 1–4, as Lean `Prop`s: proven or refuted | not started |
 | 6 | Implications of each bridge for 𝒩=8 SUGRA, less SUSY, and chiral matter | not started |
 
@@ -42,10 +42,12 @@ Lean), **Grothendieck** (finding the right abstraction, stating bridges), and **
 ## Layout
 
 ```
+Quantum/Statements/    precise claims as `def …Statement : Prop` (definitions only, audited)
 Quantum/Proven/        fully proven results: no sorry/admit/user axioms (machine-audited)
 Quantum/Conjectures/   open hypotheses as named axioms (each listed in CLAUDE.md)
 manuscript/            human-readable LaTeX manuscript (pdflatex + bibtex)
-scripts/               integrity checker and Lean axiom audit
+scripts/               integrity checker (lint, build, parse audit, Lean audit, registry, leanchecker) + negative tests
+wip/                   proof skeletons with sorry (outside the library)
 experiments/           exact-arithmetic data and scripts (Ramanujan role)
 .claude/agents/        role subagents
 LOG.md                 refutations, definition changes, decisions
@@ -58,9 +60,21 @@ Requirements: Lean **4.36.0** (`lean`, `lake` on `PATH`), `pdflatex`, `bibtex`, 
 
 ```sh
 make cache   # download prebuilt Mathlib (≈ 5 GB in .lake/), once after cloning
-make check   # build + integrity rules + axiom audit
+make check   # lint + build + parse audit (Lean-parser allowlist) + Lean audit + registry + leanchecker
 make pdf     # manuscript/main.pdf
 ```
+
+## Contributing
+
+`main` is protected: every change lands through a pull request. The merge gate is a
+public review loop on GitHub. The **Pauli** role (a hostile critic, `.claude/agents/pauli.md`)
+reviews a fresh clone of the PR and posts its own verdict, sometimes with inline review
+threads that only Pauli resolves. The trio (**Ramanujan**, **Grothendieck**, **Bogolyubov**)
+replies point by point (fixed / narrowed / disputed with evidence). All comments appear under
+one GitHub account and are signed with the role's name. This repeats, with no escalation and
+no round cap, until Pauli posts `Decision: APPROVE` on the current head; only then is the PR
+merged. Any push after an APPROVE (including a `LOG.md` entry) needs a new round. See
+`CLAUDE.md` §3 and §8.
 
 ## License
 

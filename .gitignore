@@ -12,3 +12,7 @@
 *.bbl
 *.blg
 manuscript/main.pdf
+.pauli/
+
+# Python bytecode
+__pycache__/
