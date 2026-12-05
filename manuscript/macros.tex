@@ -1,0 +1,11 @@
+% Shared macros. Keep notation consistent with the Lean code; see CLAUDE.md "Manuscript".
+\newcommand{\lean}[1]{\texttt{\detokenize{#1}}}            % a Lean identifier
+% Status markers for results, mirroring the Lean tree:
+\newcommand{\proven}[1]{\textsf{[Lean: \lean{#1}]}}          % fully proven, in Quantum/Proven
+\newcommand{\conj}[1]{\textsf{[Conjecture: \lean{#1}]}}      % named axiom in Quantum/Conjectures
+\newcommand{\refuted}[1]{\textsf{[Refuted: see LOG.md, #1]}} % counterexample recorded
+\newcommand{\informal}{\textsf{[informal, not formalized]}}
+\newcommand{\NN}{\mathbb{N}}\newcommand{\ZZ}{\mathbb{Z}}\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\RR}{\mathbb{R}}\newcommand{\CC}{\mathbb{C}}
+\newcommand{\Hck}{\mathcal{H}_{\mathrm{CK}}}  % Connes--Kreimer Hopf algebra
+\DeclareMathOperator{\id}{id}

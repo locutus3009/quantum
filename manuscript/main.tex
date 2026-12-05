@@ -1,0 +1,44 @@
+\documentclass[11pt,a4paper,oneside]{book}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=2.8cm]{geometry}
+\usepackage{tikz,tikz-cd}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=green!40!black,urlcolor=blue!60!black]{hyperref}
+\input{macros}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{counterexample}[theorem]{Counterexample}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Algebraic Shadows of Diagrammatic Cancellation\\[0.5em]
+  \large Double copy, positive geometry, renormalization Hopf algebras\\
+  and the cosmic Galois group, with Lean~4 formalization}
+\author{Nikolay Nerovny}
+\date{Working draft, \today}
+
+\begin{document}
+\frontmatter
+\maketitle
+\tableofcontents
+\mainmatter
+\include{chapters/00-introduction}
+\include{chapters/01-connes-kreimer}
+\include{chapters/02-color-kinematics}
+\include{chapters/03-positive-geometry}
+\include{chapters/04-motivic}
+\include{chapters/05-bridges}
+\include{chapters/06-north-star}
+\backmatter
+\bibliographystyle{alpha}
+\bibliography{refs}
+\end{document}

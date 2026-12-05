@@ -1,0 +1,57 @@
+\chapter{Introduction}\label{ch:intro}
+
+\section{The hypothesis}
+In perturbative quantum field theory, individual Feynman diagrams cancel against each
+other on a massive scale. At least four algebraic structures can be read as
+\emph{shadows} of these cancellations:
+\begin{enumerate}
+  \item \textbf{Colour--kinematics duality and the double copy}
+    \cite{BCJ2008,BCJ2010}. Kinematic numerators can be chosen to obey the same Jacobi
+    identities as the colour factors. This points to a \emph{kinematic Lie algebra}, which is
+    known explicitly only in special cases such as self-dual Yang--Mills, where it is the
+    algebra of area-preserving diffeomorphisms \cite{MonteiroOConnell2011}.
+  \item \textbf{Positive geometry and the amplituhedron} \cite{ArkaniHamedTrnka2013,ArkaniHamedBaiLam2017}.
+    Planar $\mathcal{N}=4$ SYM integrands are canonical forms of a positive geometry.
+    Feynman diagrams then correspond to one particular, inefficient triangulation of it.
+  \item \textbf{The Connes--Kreimer Hopf algebra} \cite{Kreimer1998,ConnesKreimer1998,ConnesKreimer2000}.
+    BPHZ renormalization is the Birkhoff decomposition of a character of the Hopf algebra of
+    Feynman graphs. The counterterm map is a twisted antipode.
+  \item \textbf{The cosmic Galois group} \cite{Cartier2001,Brown2012MTM,Brown2017Coaction,PanzerSchnetz2017}.
+    The periods produced by Feynman integrals are conjecturally stable under a motivic
+    Galois coaction. This would explain why some numbers appear in amplitudes and others never do.
+\end{enumerate}
+The working hypothesis is that one structure underlies all four. In that structure the
+ultraviolet finiteness of $\mathcal{N}=8$ supergravity, if true, would follow for a
+transparent reason (compare \cite{BernEtAl2009N8FourLoop,BernEtAl2018N8FiveLoop}).
+
+The hypothesis is vague. The purpose of this project is to replace it with precise
+statements, each of which is either proven, refuted by an explicit counterexample, or
+recorded as an open conjecture with a literature source.
+
+\section{North Star}
+The ultimate objective is a consistent quantum theory of gravity whose low-energy limit is
+the Standard Model: chiral fermions, three generations, gauge group
+$SU(3)\times SU(2)\times U(1)$, spontaneous symmetry breaking, and general relativity as
+the classical limit. This is almost certainly out of reach. Its role is to \emph{rank}
+intermediate results by how much they constrain or advance it. A clean obstruction is a
+valid and valuable outcome, for example: ``the structure provably requires maximal
+supersymmetry and cannot accommodate chirality''.
+
+\section{Method and conventions}
+Every mathematical claim in this manuscript carries one of the following markers:
+\begin{itemize}
+  \item \proven{Quantum.X.name}: machine-checked in Lean~4 with Mathlib. It lives under
+    \lean{Quantum/Proven/} and depends only on the standard axioms (\lean{propext},
+    \lean{Classical.choice}, \lean{Quot.sound}).
+  \item \conj{Quantum.Conjectures.name}: stated in Lean as a named axiom under
+    \lean{Quantum/Conjectures/}, with status and literature source listed in the project's
+    \lean{CLAUDE.md}.
+  \item \refuted{entry}: refuted by an explicit counterexample, recorded in \lean{LOG.md}.
+  \item \informal: discussed in prose only; not yet formalized.
+\end{itemize}
+
+\section{Plan}
+Chapters~\ref{ch:ck}--\ref{ch:motivic} develop the four structures separately (Milestones 1--4).
+Chapter~\ref{ch:bridges} states bridges between them (Milestone 5). Chapter~\ref{ch:northstar}
+records what each bridge would imply for $\mathcal{N}=8$ supergravity, for theories with less
+supersymmetry, and for chiral matter, and where each implication breaks (Milestone 6).
