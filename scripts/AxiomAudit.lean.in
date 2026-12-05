@@ -1,0 +1,33 @@
+
+/-!
+Axiom audit body. `scripts/check_integrity.sh` prepends `module` plus `import all M` for every
+module `M` under `Quantum/Proven/` (so private declarations are visible too), writes the result
+to `.lake/AxiomAudit.lean`, and runs it with `lake env lean`.
+
+Every constant defined in a `Quantum.Proven.*` module, private and auxiliary ones included,
+may depend only on `propext`, `Classical.choice`, `Quot.sound`. `sorry` appears as `sorryAx`.
+-/
+
+open Lean Elab Command
+
+meta def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
+elab "#audit_proven" : command => do
+  let env ← getEnv
+  let mut bad : Array (Name × Array Name) := #[]
+  let mut count : Nat := 0
+  for (n, _) in env.constants.toList do
+    let some idx := env.getModuleIdxFor? n | continue
+    let mod := env.header.moduleNames[idx.toNat]!
+    unless (`Quantum.Proven).isPrefixOf mod do continue
+    count := count + 1
+    let axs ← liftCoreM <| Lean.collectAxioms n
+    let extra := axs.filter (fun a => !allowedAxioms.contains a)
+    unless extra.isEmpty do bad := bad.push (n, extra)
+  if bad.isEmpty then
+    logInfo m!"AXIOM AUDIT OK: {count} constants in Quantum.Proven use only standard axioms"
+  else
+    for (n, extra) in bad do
+      logError m!"AXIOM AUDIT FAIL: {n} depends on {extra}"
+
+#audit_proven
