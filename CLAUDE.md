@@ -340,6 +340,11 @@ large. Conventions:
 
 _Last updated: 2026-12-05._
 
+**Priority (maintainer, 2026-12-05): fast iteration and an early move to actual research.**
+After PR #2 (integrity setup), work on the mathematics: Milestones 1 and 4 first. Tooling and
+process improvements are filed as issues (e.g. #21) and done only when they block research.
+When Pauli objects to infrastructure, prefer narrowing a claim to building more tooling.
+
 - Done: toolchain verified (Lean 4.36.0, Mathlib v4.36.0 cache, pdflatex, bibtex, gh,
   leanchecker); scaffold; manuscript skeleton; research roles (§10) with subagents.
 - Done (issue #1, PR #2): the integrity tooling hardened to six layers (incl. a Lean-parser command allowlist) with 40 negative tests;
