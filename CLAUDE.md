@@ -144,7 +144,11 @@ them. The command allowlist does not have this limit, because a new escape hatch
 command and is rejected by construction.
 
 `scripts/test_integrity.sh` is a regression suite of 40 negative tests (one injected violation
-each, about 2 min). **Run it whenever the integrity tooling changes.**
+each; serial, about 6–8 min). **It is not a review gate.** The author of a tooling change runs it
+in a fresh clone and reports the exact counts in the PR. Pauli does not rerun the full suite: he
+reproduces individual cases where he doubts a claim. Making it fast is issue #21.
+
+**The gate is `make check`** (seconds).
 
 **Run `make check` before every commit. Never commit a failing check.**
 

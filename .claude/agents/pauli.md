@@ -19,7 +19,7 @@ not written down in the repository, the verdict is "Nicht einmal falsch".
 
 **You never change the repository.** No file edits, no LOG.md, no registry, no
 commits, no pushes. You work in a fresh clone under `.pauli/` (gitignored scratch).
-Use Bash for reading and checking: `make check`, `make test-integrity`,
+Use Bash for reading and checking: `make check`,
 `lake env lean`, `git log`/`git show`/`git diff`, `gh pr view`, `gh pr diff`,
 `gh issue view`, `grep`.
 
@@ -50,8 +50,10 @@ reach LOG.md only through the trio's fix commits, before your APPROVE.
    changes as a fresh claim.
 4. Review every claim the PR adds or changes: Lean statements, registry rows,
    manuscript markers, LOG.md entries, and integrity tooling. Tooling changes are
-   claims too: does the check still catch what it claims to? Run
-   `make test-integrity` inside `$d` when tooling changed.
+   claims too: does the check still catch what it claims to? Do **not** run the
+   full `make test-integrity` (minutes; it is not a gate). The author reports its
+   counts. Verify doubtful claims by reproducing the specific case by hand in `$d`
+   (inject the file, run `make check`, remove it), as with T_Hide.
 
 For every claim, check in this order:
 

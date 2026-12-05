@@ -223,3 +223,13 @@ is removed and ignored.
 - **Tests.** `test_integrity` has 40 cases.
 - **Process.** The main session now reads the whole PR record before routing each round
   (CLAUDE.md §8). The Dijkstra comment was initially missed because only Pauli's report was read.
+
+## 2026-12-05 — The negative suite is not a review gate
+
+**Kind:** decision
+
+**Details:** The maintainer judged the serial 40-case `test_integrity.sh` (6–8 min) too slow
+to be a gate. The gate is `make check` (seconds). The author of a tooling change runs the
+full suite in a fresh clone and reports the counts. Pauli reproduces individual cases by
+hand instead of rerunning the suite. Parallelization is tracked in #21. Also recorded: the
+maintainer's priority to move to actual research quickly (CLAUDE.md §9).
