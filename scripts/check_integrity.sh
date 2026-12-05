@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 fail=0
 LEANCHECKER=${LEANCHECKER:-$(command -v leanchecker || echo /opt/lean/bin/leanchecker)}
 
-# 1. Token lint (comments/strings stripped): sorry/admit/axiom/metaprogramming bans,
-#    forbidden imports, index-file shape. See scripts/lint_lean.py.
+# 1. Token lint (fail-closed lexer strips comments/literals): sorry/admit/axiom/metaprogramming
+#    bans, forbidden imports, index-file shape. See scripts/lint_lean.py.
 # SKIP_LINT=1 is for scripts/test_integrity.sh only (tests that deeper layers work alone).
 if [ "${SKIP_LINT:-0}" != 1 ]; then python3 scripts/lint_lean.py || fail=1; fi
 
@@ -26,6 +26,8 @@ names() {  # extract \marker{Name} occurrences from the manuscript (macros.tex e
 {
   echo "module"
   echo "public import Lean.Elab.Command"
+  echo "public meta import Lean.Compiler.ExternAttr"         # for the META AUDIT (3c)
+  echo "public meta import Lean.Compiler.ImplementedByAttr"
   # Only modules that exist as built oleans can be imported; orphans are reported by the audit.
   for m in $mods; do
     [ -f ".lake/build/lib/lean/$(tr . / <<<"$m").olean" ] && echo "import all $m"
@@ -35,10 +37,65 @@ names() {  # extract \marker{Name} occurrences from the manuscript (macros.tex e
   echo "meta def markerStmt : List Lean.Name := [$(names stmt)]"
   echo "meta def markerConj : List Lean.Name := [$(names conj)]"
   cat scripts/AxiomAudit.lean.in
+  # 3b. TOKEN AUDIT: the lint's assumptions about Lean's token table (DELIM_NEXT, no `/-…`
+  #     tokens besides `/--`, `/-!`) hold for every token of the library's environment, with
+  #     all scoped tokens activated. 3c. META AUDIT: the metaprogramming ban, checked on the
+  #     environment (independent of the lint's lexer): no unsafe, extern, implemented_by,
+  #     IO/elaborator-typed constants, and no `meta` constants except the ParserDescr/Macro/
+  #     Unexpander that `notation` generates. (`macro`, `#eval`, `run_cmd` leave nothing that
+  #     differs from `notation`, or nothing at all; for them the lint is the check.)
+  echo "meta def lintDelimNext : List (String × String) := $(python3 scripts/lint_lean.py --lean-delims)"
+  cat <<'LEAN'
+
+elab "#audit_tokens" : command => do
+  let mut env ← getEnv
+  let st := Parser.parserExtension.ext.getState (asyncMode := .local) env
+  for (ns, _) in st.scopedEntries.map.toList do
+    env := Parser.parserExtension.activateScoped env ns
+  let tks := (Parser.getTokenTable env).values
+  let mut bad : Array String := #[]
+  for t in tks do
+    if t.startsWith "/-" && t != "/--" && t != "/-!" then bad := bad.push t
+    for (d, nexts) in lintDelimNext do
+      if t.startsWith d && t.length > d.length then
+        unless nexts.contains (t.drop d.length).toString.front do bad := bad.push t
+  if bad.isEmpty then logInfo m!"TOKEN AUDIT OK: {tks.size} tokens"
+  else logError m!"TOKEN AUDIT FAIL: tokens {bad} break the assumptions of scripts/lint_lean.py (DELIM_NEXT)"
+
+meta def metaTypeOk : List Name :=
+  [``Lean.ParserDescr, ``Lean.TrailingParserDescr, ``Lean.Macro, ``Lean.PrettyPrinter.Unexpander]
+meta def effectPrefixes : List Name :=
+  [`IO, `EIO, `BaseIO, `ST, `Lean.Elab, `Lean.Meta, `Lean.Core, `Lean.CoreM, `Lean.MetaM,
+   `Lean.Environment, `Lean.MacroM]
+
+elab "#audit_meta" : command => do
+  let env ← getEnv
+  let mut errs : Array MessageData := #[]
+  for (n, ci) in env.constants.toList do
+    let some mod := moduleOf env n | continue
+    unless isAudited mod do continue
+    let head := ci.type.getForallBody.getAppFn.constName?
+    if ci.isUnsafe then errs := errs.push m!"META AUDIT FAIL: {n} is unsafe"
+    if isExtern env n then errs := errs.push m!"META AUDIT FAIL: {n} is @[extern]"
+    if (Compiler.implementedByAttr.getParam? env n).isSome then
+      errs := errs.push m!"META AUDIT FAIL: {n} has @[implemented_by]"
+    if isMarkedMeta env n && !(head.any metaTypeOk.contains) then
+      errs := errs.push m!"META AUDIT FAIL: {n} is a meta definition (type {ci.type})"
+    let effects := ci.type.getUsedConstants.filter fun c => effectPrefixes.any (·.isPrefixOf c)
+    unless effects.isEmpty do
+      errs := errs.push m!"META AUDIT FAIL: {n} has an effectful/elaborator type ({effects.toList})"
+  if errs.isEmpty then logInfo m!"META AUDIT OK"
+  else for e in errs do logError e
+
+#audit_tokens
+#audit_meta
+LEAN
 } > .lake/AxiomAudit.lean
 audit=$(lake env lean .lake/AxiomAudit.lean 2>&1)
 sed 's|^\.lake/AxiomAudit\.lean:[0-9:]* ||' <<<"$audit" | grep -v '^REGISTRY_AXIOM'
 grep -q "LIBRARY AUDIT OK" <<<"$audit" || { echo "FAIL: library audit" >&2; fail=1; }
+grep -q "TOKEN AUDIT OK" <<<"$audit" || { echo "FAIL: token audit" >&2; fail=1; }
+grep -q "META AUDIT OK" <<<"$audit" || { echo "FAIL: meta audit" >&2; fail=1; }
 
 # 4. Registry: axioms in Quantum.Conjectures.* ⟷ rows of the CLAUDE.md §6 table (first column).
 declared=$(grep -oE 'REGISTRY_AXIOM \S+' <<<"$audit" | awk '{print $2}' | sort -u)

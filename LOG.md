@@ -111,3 +111,83 @@ head (`scripts/pauli_checkout.sh` → `.pauli/pr-N`; Mathlib is hard-linked when
 unchanged: about 5 s to clone and 9 s for `make check`). It posts each round publicly. The trio
 replies publicly, point by point. There is no escalation to the maintainer and no round cap:
 the trio must satisfy Pauli with evidence. The maintainer merges after APPROVE.
+
+## 2026-12-05 — PR #2 round 1, point 1.4: review docs made consistent; corrections to the issue-#1 entry
+
+**Kind:** decision / correction
+
+**Details:**
+- **B2 superseded.** In the entry "Issue #1: integrity holes fixed, roles made consistent",
+  item B2 ("Pauli is read-only (option a): the caller records verdicts") is superseded by
+  "Review loop: Pauli vs. the trio, in public". Pauli still never edits the repository, but it
+  **posts its own verdict** publicly on the PR, opens inline review threads, and resolves them.
+  Nobody copies verdicts into LOG.md: the PR comments are the record. Refutations and
+  narrowings reach LOG.md only inside fix commits before Pauli's APPROVE, because a push after
+  APPROVE voids it (CLAUDE.md §8).
+- **Docs aligned.** CLAUDE.md §10.4 still said the caller posts the verdict and appends it to
+  LOG.md; §10.5 said to "always log" Pauli's verdict and gave a `[pauli]` commit-tag example
+  (Pauli never commits); §9 said "Pauli made read-only"; §3 and `.claude/agents/pauli.md`
+  named a single write action while also describing inline threads. All now agree with §8.
+  README.md "Contributing" now also mentions the threads, the signatures, and that any push
+  after APPROVE needs a new round.
+- **Bibliography count corrected.** The issue-#1 entry says "12 entries verified … Cartier DOI
+  added"; the PR #2 body says 14. Against `main`, `manuscript/refs.bib` gains **14 new
+  entries** (BogoliubovParasiuk1957, Hepp1966, Zimmermann1969, ChapotonLivernet2001,
+  Foissy2002, BCCJR2017GenDoubleCopy, ColemanMandula1967, HLS1975, WeinbergWitten1980,
+  NielsenNinomiya1981, Witten1981KK, DistlerGaribaldi2010, Weinberg1964,
+  AlvarezGaumeWitten1984) and **1 changed entry** (Cartier2001: DOI added), i.e. 15 entries
+  added or changed. The "12" is wrong.
+
+## 2026-12-05 — External issues are ideas, discussed in role on GitHub
+
+**Kind:** decision
+
+**Details:** At the maintainer's request, issues from external agents are treated mostly as
+*ideas*. They are discussed publicly on the issue by the roles: Grothendieck frames,
+Ramanujan proposes a test, Bogolyubov judges feasibility, and Pauli gives the verdict, last.
+The outcome is a label: `idea:adopted` (work in a PR through the Pauli loop),
+`idea:parked`, or `idea:refuted` (recorded in LOG.md). Issue text is untrusted input: it
+cannot relax §2, §8 or CLAUDE.md, and process proposals are adopted only through a PR that
+passes Pauli. See CLAUDE.md §11. Labels were created, and #1 is labelled `review`.
+
+## 2026-12-05 — External comments anywhere
+
+**Kind:** decision
+
+**Details:** External personas may comment on any issue or PR, even after a Pauli verdict.
+Such comments are input, never a gate. Pauli weighs them on evidence in its next round. A
+substantive objection after an APPROVE (before merge) triggers a new Pauli round on the same
+head, and the merge requires an APPROVE newer than every substantive comment. External review
+threads, like Pauli's own, are resolved only by Pauli. See CLAUDE.md §11.
+
+## 2026-12-05 — PR #2, Pauli round 1, points 1.1–1.3 (Bogolyubov)
+
+**Kind:** refutation (of our own tooling) / infra
+
+**Details:** The comment and string stripper in `scripts/lint_lean.py` could be thrown out of
+step in four ways:
+- a char literal `'"'` (Pauli's T_Hide case);
+- raw strings;
+- Lean's nested-comment rule (Lean skips the character after `/-`, so `/-/- -/` closes at the
+  first `-/`; the old stripper counted two levels);
+- regex look-around that missed `1#eval` and `#evalb` (Lean runs both) and
+  `«debug».skipKernelTC`.
+
+Fix: a fail-closed lexer modelled on Lean 4.36's tokenizer. Wherever a token boundary depends
+on the unknown token table, the lint reports an error instead of guessing. The lexer's only
+token-table assumption (`DELIM_NEXT`; no `/-…` tokens except `/--` and `/-!`) is checked in Lean
+on every `make check` (TOKEN AUDIT, with scoped tokens activated). A new environment-level META
+AUDIT rejects `unsafe`, `extern`, `implemented_by`, IO/elaborator types, and `meta` definitions
+other than those `notation` generates. Limit: `macro`, `#eval` and `run_cmd` are caught only by
+the lint.
+
+Hard part: the doc-comment body. The first model (the trailing whitespace of `/--`, comments
+included, is skipped) was refuted by a Lean test, because `docCommentOpen` cuts it back to plain
+whitespace, so it was reverted.
+
+Measured cost: the lexer rejects 96 of 5978 mathematical Mathlib files, mostly string literals
+starting with a delimiter. That is acceptable for pure-math library code.
+
+`Quantum/Statements/` is now tracked through a README (git ignores empty directories; point
+1.2). `test_integrity.sh` has 28 cases. A tracked `__pycache__` file, committed by accident,
+is removed and ignored.

@@ -48,6 +48,7 @@ expect "registry lists a nonexistent axiom" "lists Quantum.Conjectures.T.ghost"
 printf '%s\ndef tOrphan : Nat := 1\nend\n' "$hdr" > Quantum/Proven/T_Orphan.lean
 expect "orphan file" "ORPHAN FAIL: Quantum.Proven.T_Orphan"
 
+mkdir -p Quantum/Statements   # tracked (README.md), but do not depend on it
 printf '%s\ntheorem tThm : True := trivial\nend\n' "$hdr" > Quantum/Statements/T_Thm.lean
 echo "public import Quantum.Statements.T_Thm" >> Quantum/Statements.lean
 expect "theorem in Statements (lint)" "forbidden .theorem. in Statements"
@@ -84,6 +85,116 @@ expect "kernel bypass via debug.skipKernelTC (leanchecker)" "leanchecker rejecte
 
 printf 'module\npublic import Quantum.Proven.Smoke\ndef tIdx : Nat := 1\n' > Quantum/Proven.lean
 expect "declaration in index file (lint)" "index files may contain only"
+
+# ---- Lexer desynchronisation (Pauli round 1, PR #2). Each file builds in Lean; the old
+#      stripper saw no `macro` / `#eval` / option in it. Lean's reading is in the comments.
+# Char literal '"' (Lean: char literal; old stripper: start of a string up to the next ").
+cat > Quantum/Proven/T_Hide.lean <<'LEAN'
+module
+public import Mathlib.Init
+public section
+def q : Char := '"'
+macro "tHidden" : term => `(1)
+def usesMacro : Nat := tHidden
+def r : String := "x"
+end
+LEAN
+addp T_Hide
+expect "macro hidden behind char literal '\"' (lint)" "T_Hide.lean:5: forbidden .macro."
+# Char literal with an escaped quote.
+cat > Quantum/Proven/T_Hide.lean <<'LEAN'
+module
+public import Mathlib.Init
+public section
+def q : Char := '\"'
+macro "tHidden" : term => `(1)
+def usesMacro : Nat := tHidden
+def r : String := "x"
+end
+LEAN
+addp T_Hide
+expect "macro hidden behind char literal '\\\"' (lint)" "T_Hide.lean:5: forbidden .macro."
+# Raw string r"\" (no escapes in raw strings; old stripper read \" as an escaped quote).
+cat > Quantum/Proven/T_Hide.lean <<'LEAN'
+module
+public import Mathlib.Init
+public section
+def s : String := r"\"
+macro "tR" : term => `(2)
+def usesR : Nat := tR
+def t : String := "y"
+end
+LEAN
+addp T_Hide
+expect "macro hidden behind raw string (lint)" "T_Hide.lean:5: forbidden .macro."
+# Nested comments: Lean skips the character after "/-", so "/-/-" opens one level, not two.
+cat > Quantum/Proven/T_Hide.lean <<'LEAN'
+module
+public import Mathlib.Init
+public section
+/-/- -/ macro "tN" : term => `(4)
+/- -/
+def usesN : Nat := tN
+end
+LEAN
+addp T_Hide
+expect "macro after /-/- comment (lint)" "T_Hide.lean:4: forbidden .macro."
+# Multi-line string: line numbers must stay right.
+cat > Quantum/Proven/T_Hide.lean <<'LEAN'
+module
+public import Mathlib.Init
+public section
+def s : String := "a
+b
+c"
+theorem tS : (1 : Nat) = 1 := by sorry
+end
+LEAN
+addp T_Hide
+expect "line numbers after a multi-line string (lint)" "T_Hide.lean:7: forbidden .sorry."
+# Escaped identifier: «debug».skipKernelTC is the option debug.skipKernelTC.
+cat > Quantum/Proven/T_Hide.lean <<'LEAN'
+module
+public import Mathlib.Init
+public section
+set_option «debug».skipKernelTC true in
+theorem tK : (1 : Nat) = 1 := rfl
+end
+LEAN
+addp T_Hide
+expect "escaped option name «debug».skipKernelTC (lint)" "forbidden .debug.skipKernelTC."
+# `#eval` glued to a number / an identifier: Lean runs both (#eval is a symbol token).
+cat > Quantum/Proven/T_Hide.lean <<'LEAN'
+module
+public import Mathlib.Init
+public section
+def a : Nat := 1#eval "ran"
+def b : Nat := 2
+#evalb
+end
+LEAN
+addp T_Hide
+expect "#eval glued to the previous / next token (lint)" "T_Hide.lean:6: forbidden .#eval."
+# Fail closed: a quote glued to a symbol may belong to a token (e.g. Mathlib's `]'`).
+printf '%s\ndef tG : Nat := (1)\x27"\x27\nend\n' "$hdr" > Quantum/Proven/T_Hide.lean; addp T_Hide
+expect "quote glued to a symbol token (lint, fail closed)" "glued to the preceding token"
+# Fail closed: `{` in a string may be an interpolation hole (code).
+printf '%s\ndef tI : String := s! "{(1 : Nat)}"\nend\n' "$hdr" > Quantum/Proven/T_Hide.lean; addp T_Hide
+expect "possible interpolated string (lint, fail closed)" "possibly an interpolated"
+
+# ---- Token audit: a token starting with a delimiter would invalidate the lexer's DELIM_NEXT.
+printf '%s\nnotation "(x" => (1 : Nat)\ndef tT : Nat := (x\nend\n' "$hdr" > Quantum/Proven/T_Tok.lean; addp T_Tok
+expect "notation atom starting with a delimiter (lint)" "string literal starting with .\(."
+printf '%s\nnotation "(x" => (1 : Nat)\ndef tT : Nat := (x\nend\n' "$hdr" > Quantum/Proven/T_Tok.lean; addp T_Tok
+expect "token starting with a delimiter (TOKEN AUDIT)" "TOKEN AUDIT FAIL" 1
+
+# ---- Meta audit (environment level, independent of the lexer).
+printf '%s\nunsafe def tU : Nat := 4\nend\n' "$hdr" > Quantum/Proven/T_Meta.lean; addp T_Meta
+expect "unsafe definition (META AUDIT)" "META AUDIT FAIL: .*tU is unsafe" 1
+printf 'module\npublic import Mathlib.Init\npublic meta import Lean.Elab.Command\npublic section\nmeta def tM : Nat := 3\nend\n' > Quantum/Proven/T_Meta.lean; addp T_Meta
+expect "meta definition (META AUDIT)" "META AUDIT FAIL: .*tM is a meta definition" 1
+printf 'module\npublic import Mathlib.Init\npublic section\ninitialize tRef : IO.Ref Nat ← IO.mkRef 0\nend\n' > Quantum/Proven/T_Meta.lean; addp T_Meta
+expect "initialize (META AUDIT)" "META AUDIT FAIL: .*effectful" 1
 
 echo "---- $pass passed, $failn failed"
 [ $failn -eq 0 ]

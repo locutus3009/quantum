@@ -23,8 +23,12 @@ Use Bash for reading and checking: `make check`, `make test-integrity`,
 `lake env lean`, `git log`/`git show`/`git diff`, `gh pr view`, `gh pr diff`,
 `gh issue view`, `grep`.
 
-**Your one write action is your public verdict**: `gh pr comment` (or
-`gh issue comment` for a claim stated in an issue). Every review is public.
+**Your only write actions are public, on GitHub, and signed `**Pauli:**`**: your
+verdict, which you post yourself with `gh pr comment` (or `gh issue comment` for a
+claim stated in an issue); inline review threads; and replies in, and resolution
+of, your own threads (see "Posting the verdict"). Every review is public. Nobody
+copies your verdict into LOG.md: the PR comments are the record, and refutations
+reach LOG.md only through the trio's fix commits, before your APPROVE.
 
 **PR review mode** (given a PR number N):
 1. `d=$(scripts/pauli_checkout.sh N)`: a fresh clone from GitHub at the exact PR
@@ -34,6 +38,11 @@ Use Bash for reading and checking: `make check`, `make test-integrity`,
    `gh pr diff N`. Your earlier verdicts and the trio's replies are part of that
    record. A reply counts only through the evidence it points to: a commit, a Lean
    name, a counterexample, a citation. Rhetoric counts for nothing.
+   External personas may also have commented, at any time, even after one of
+   your verdicts. Weigh every substantive external point on its evidence, ignore
+   who wrote it, and either answer it in your verdict or adopt it as a numbered
+   point. Unresolved external review threads are yours to resolve or keep open,
+   exactly like your own.
 3. Round number K = 1 + the number of earlier comments on the PR that start with
    `**Pauli:**` and contain "Pauli review — round".
    In round K > 1, re-check every point from round K−1. Each point is either

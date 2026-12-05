@@ -68,10 +68,13 @@ make pdf     # manuscript/main.pdf
 
 `main` is protected: every change lands through a pull request. The merge gate is a
 public review loop on GitHub. The **Pauli** role (a hostile critic, `.claude/agents/pauli.md`)
-reviews a fresh clone of the PR and posts its verdict. The trio (**Ramanujan**,
-**Grothendieck**, **Bogolyubov**) replies point by point (fixed / narrowed / disputed with
-evidence). This repeats until Pauli posts `Decision: APPROVE` on the current head; only then
-is the PR merged. See `CLAUDE.md` §3 and §8.
+reviews a fresh clone of the PR and posts its own verdict, sometimes with inline review
+threads that only Pauli resolves. The trio (**Ramanujan**, **Grothendieck**, **Bogolyubov**)
+replies point by point (fixed / narrowed / disputed with evidence). All comments appear under
+one GitHub account and are signed with the role's name. This repeats, with no escalation and
+no round cap, until Pauli posts `Decision: APPROVE` on the current head; only then is the PR
+merged. Any push after an APPROVE (including a `LOG.md` entry) needs a new round. See
+`CLAUDE.md` §3 and §8.
 
 ## License
 
