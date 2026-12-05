@@ -233,3 +233,21 @@ to be a gate. The gate is `make check` (seconds). The author of a tooling change
 full suite in a fresh clone and reports the counts. Pauli reproduces individual cases by
 hand instead of rerunning the suite. Parallelization is tracked in #21. Also recorded: the
 maintainer's priority to move to actual research quickly (CLAUDE.md §9).
+
+## 2026-12-05 — PR #2, Pauli round 3, points 3.1–3.3 (Bogolyubov)
+
+**Kind:** refutation (of our own tooling) / narrowing
+
+**Details:**
+- **3.1.** The command allowlist covered only files under `Proven/` and `Statements/`, but a
+  Proven file could import an unaudited `Quantum.*` module (Pauli's `Quantum/Helper.lean` with
+  an IO `elab`). Fix: the parse audit's import rule is now an allowlist. From the library, Proven
+  may import only `Quantum.Proven.*` and `Quantum.Statements.*`, and Statements only
+  `Quantum.Statements.*`. The audited set is closed under library imports.
+- **3.2.** Mathlib's `eval%` and Qq's `run_tacq`/`by_elabq` were missing from the denylist; they
+  are added. The claim is **narrowed** without a survey (maintainer priority, §9): the
+  tactic/term denylist is best-effort and incomplete. Known open class: dependency elaborators
+  that evaluate user syntax (e.g. Mathlib's `trace` and `success_if_fail_with_msg`; untested).
+  Kernel soundness rests on the axiom audit and leanchecker.
+- **3.3.** Stale counts are fixed (6 layers; the suite takes about 6–8 minutes, serially).
+- **Tests.** `test_integrity` has 43 cases; 43/43 pass in the author's fresh clone.

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Negative tests for scripts/check_integrity.sh: each case injects one violation into a clean
 # tree and expects the check to fail with a specific message. Run on a clean worktree:
-#   ./scripts/test_integrity.sh        (≈ 1–2 min)
+#   ./scripts/test_integrity.sh        (serial, about 6–8 min; author-run, not a gate: CLAUDE.md §2)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 git diff --quiet && git diff --cached --quiet || { echo "needs a clean worktree" >&2; exit 2; }
 restore() {
   git checkout -q -- Quantum.lean Quantum/Proven.lean Quantum/Statements.lean Quantum/Conjectures.lean CLAUDE.md
   rm -f Quantum/Proven/T_*.lean Quantum/Statements/T_*.lean Quantum/Conjectures/T_*.lean manuscript/chapters/zz-test.tex
+  rm -rf Quantum/T_Unaudited
 }
 trap restore EXIT
 pass=0; failn=0
@@ -238,6 +239,19 @@ expect "theorem in Statements (PARSE AUDIT)" "theorem. in Statements/" 1
 printf 'module\npublic import Quantum.Proven.Smoke\npublic section\ndef tS : Nat := 1\nend\n' > Quantum/Statements/T_Imp.lean
 echo "public import Quantum.Statements.T_Imp" >> Quantum/Statements.lean
 expect "Statements imports Proven (PARSE AUDIT)" "Statements/ must not import Quantum.Proven.Smoke" 1
+
+# ---- Pauli round 3. 3.1: an unaudited Quantum.* module (outside Proven/Statements/Conjectures)
+#      imported by Proven would smuggle in commands the allowlist never sees.
+mkdir -p Quantum/T_Unaudited
+printf 'module\npublic import Mathlib.Init\npublic section\ndef tHelper : Nat := 1\nend\n' > Quantum/T_Unaudited/Helper.lean
+echo "public import Quantum.T_Unaudited.Helper" >> Quantum.lean
+printf 'module\npublic import Quantum.T_Unaudited.Helper\npublic section\ndef tUseHelper : Nat := tHelper\nend\n' > Quantum/Proven/T_Imp.lean; addp T_Imp
+expect "Proven imports an unaudited Quantum.* module (PARSE AUDIT)" "Proven/ must not import Quantum.T_Unaudited.Helper" 1
+# 3.2: meta escapes from pinned dependencies.
+printf 'module\npublic import Mathlib.Tactic.Eval\npublic section\ndef tEval : Nat := eval%% (2 : Nat)\nend\n' > Quantum/Proven/T_Pa.lean; addp T_Pa
+expect "eval% (PARSE AUDIT)" "forbidden syntax .Mathlib.Meta.eval_expr." 1
+printf 'module\npublic import Mathlib.Init\npublic import Qq\npublic section\nopen Qq\ntheorem tQq : True := by\n  run_tacq IO.println "run_tacq ran"\n  trivial\nend\n' > Quantum/Proven/T_Pa.lean; addp T_Pa
+expect "run_tacq (PARSE AUDIT)" "forbidden syntax .Qq.*tacticRun_tacq" 1
 
 echo "---- $pass passed, $failn failed"
 [ $failn -eq 0 ]

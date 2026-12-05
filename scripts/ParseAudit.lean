@@ -19,15 +19,18 @@ command is never elaborated by this script. Checks, on every syntax node of ever
    `binder_predicate`, `simproc`, `declare_syntax_cat`, `notation3`, …, and every command a future
    import adds) is rejected by construction.
 2. **Tactics, terms, attributes, modifiers: denylist** (`denyKinds`, `denyAttrs`). A full
-   allowlist of tactics is impractical (Mathlib has hundreds). The denylist names the known
-   escapes into meta code (`run_tac`, `by_elab`, quotations, `native_decide`, `unsafe`, …).
-   Remaining risk: a tactic or term elaborator not on the list that runs user-supplied meta
-   code. Kernel soundness does not depend on this list (axiom audit, leanchecker).
+   allowlist of tactics is impractical (Mathlib has hundreds). The denylist is **best-effort and
+   incomplete**: it lists the escapes into meta code we have met (`run_tac`, `by_elab`,
+   quotations, `native_decide`, `unsafe`, Mathlib's `eval%`, Qq's `run_tacq`/`by_elabq`, …).
+   It is not the result of a survey. Known open class: elaborators in dependencies that evaluate
+   user syntax (e.g. Mathlib's `trace`, `success_if_fail_with_msg`; untested). Kernel soundness
+   does not depend on this list (axiom audit, leanchecker).
 3. **Options:** `set_option` of any `debug.*` option or of a name in `denyOptions` is rejected
    (e.g. `debug.skipKernelTC`).
 4. **Statements/:** no `theorem`, `lemma`, `axiom` (`statementsDenyDecls`).
-5. **Imports:** no direct import of `Quantum`, `Quantum.Conjectures.*`, and (Statements/) of
-   `Quantum.Proven.*`.
+5. **Imports:** the only `Quantum.*` modules a file may import are `Quantum.Statements.*` and
+   (Proven/ only) `Quantum.Proven.*`, i.e. modules this audit also checks. No import of the
+   root `Quantum`, `Quantum.Conjectures.*`, or any unaudited `Quantum.*` module (Pauli 3.1).
 6. Any parse or elaboration error fails (the file must compile).
 
 Prints `PARSE AUDIT OK: …` or `PARSE AUDIT FAIL: file:line: …`. With `--kinds` it also prints
@@ -66,7 +69,9 @@ def denyKinds : List Name := [
   `Lean.Parser.Command.quot, `Lean.Parser.Term.dynamicQuot,
   `Lean.Parser.Command.unsafe, `Lean.Parser.Command.meta, `Lean.Parser.Term.unsafe,
   `Lean.Parser.Attr.extern, `Lean.Parser.Tactic.tacticAdmit, `Lean.Parser.Tactic.tacticSorry,
-  `Lean.Parser.Term.sorry
+  `Lean.Parser.Term.sorry,
+  `Mathlib.Meta.eval_expr,              -- eval% : compiles and runs the user's term
+  `Qq.termBy_elabq_, `Qq.«tacticRun_tacq_=>_»  -- Qq's by_elab / run_tac
 ]
 
 /-- Attribute names (in `@[name …]`, parsed as `Lean.Parser.Attr.simple`) that register meta
@@ -139,12 +144,13 @@ def checkFile (opts : Options) (area path : String) (showKinds : Bool) :
     (mainModule := moduleNameOf path)
   if messages.hasErrors then
     return (#[s!"{path}: header/import errors: {← firstError messages}"], 0)
-  -- direct imports (transitive Conjectures imports: library audit)
+  -- direct imports: inside the library, only audited areas (so the audit is closed under imports)
   let mut impErrs : Array String := #[]
   for imp in Elab.HeaderSyntax.imports header do
     let m := Import.module imp
-    if m == `Quantum || (`Quantum.Conjectures).isPrefixOf m ||
-        (area == "Statements" && (`Quantum.Proven).isPrefixOf m) then
+    let audited := (`Quantum.Statements).isPrefixOf m ||
+      (area == "Proven" && (`Quantum.Proven).isPrefixOf m)
+    if (`Quantum).isPrefixOf m && !audited then
       impErrs := impErrs.push s!"{path}: {area}/ must not import {m}"
   if !impErrs.isEmpty then return (impErrs, 0)
   let cmdKinds := match getParserCategory? env `command with

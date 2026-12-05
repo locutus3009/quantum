@@ -62,7 +62,8 @@ Keep this table, the one in `README.md`, and the manuscript chapter "Status" sec
   `initialize_simps_projections`, `scoped[NS]` and `add_decl_doc`. Everything else is banned,
   including `elab`, `macro`, `syntax`, `#eval`, `run_cmd`, `initialize`, `binder_predicate`,
   `simproc`/`dsimproc`, `declare_syntax_cat`, `notation3` and any command a future import adds.
-  Banned inside declarations: `run_tac`, `by_elab`, syntax quotations, `native_decide`, the
+  Banned inside declarations (best-effort list, see the limit below): `run_tac`, `by_elab`,
+  Mathlib's `eval%`, Qq's `run_tacq`/`by_elabq`, syntax quotations, `native_decide`, the
   `unsafe`/`meta` modifiers, `@[extern]`, `@[implemented_by]`, `@[csimp]`, attributes that
   register meta code, and `set_option debug.*`. These are routes around the kernel or into
   arbitrary code at build time. Adding a command to the allowlist is a policy change: it needs a
@@ -94,7 +95,10 @@ Enforcement: `make check` (= `scripts/check_integrity.sh`) has six layers:
    before it is elaborated, so a banned command is never run by the audit. Every syntax node
    whose kind is in the `command` category must be on `commandAllow`. Tactic, term,
    attribute, modifier and option kinds are checked against a denylist (`denyKinds`,
-   `denyAttrs`, `denyOptions`). Direct imports are checked, and in `Statements` so is "no
+   `denyAttrs`, `denyOptions`). Direct imports are checked: the only `Quantum.*` modules a
+   `Proven` file may import are `Quantum.Proven.*` and `Quantum.Statements.*`, and a `Statements`
+   file only `Quantum.Statements.*`. So the files this layer audits are closed under imports
+   inside the library. In `Statements` it also checks "no
    `theorem`/`lemma`/`axiom`". Parse or elaboration errors fail. Cost: the
    `Proven`/`Statements` files are elaborated a second time.
 4. **Lean library audit**: generated `.lake/AxiomAudit.lean` = `import all` of every library
@@ -130,20 +134,25 @@ failures, and a pass from them proves nothing.
 | `debug.skipKernelTC` and other `debug.*` options | 6 leanchecker (soundness), 3 parse audit (rule) | 1 lint |
 | `Statements`: definitions only | 3 parse audit | 1 lint |
 | No `Conjectures` import in `Proven`/`Statements` | 4 audit (transitive) | 1 lint, 3 parse audit (direct) |
-| `Statements` does not import `Proven`; nobody imports root `Quantum` | 3 parse audit (direct imports, every file) | 1 lint |
+| `Proven`/`Statements` import no unaudited `Quantum.*` module (root, `Conjectures`, files outside the three areas); `Statements` does not import `Proven` | 3 parse audit (direct imports, every file) | 1 lint (partly) |
 | Axioms in `Conjectures` are public and registered | 4 audit + 5 registry | 1 lint (private axioms) |
 | No orphan files; manuscript markers | 4 audit | — |
 | Index files contain only imports | 1 lint | — |
 | The lexer's token-table assumption | 4 TOKEN AUDIT | — |
 
 Limit, stated plainly: inside declarations the parse audit uses a *denylist* of tactic/term
-kinds, because a full allowlist of Mathlib's tactics is impractical. A tactic or term elaborator
-that is not on the list and runs user-supplied meta code would pass layer 3. Kernel soundness
-does not depend on this list: layers 4 and 6 check the resulting declarations whatever produced
-them. The command allowlist does not have this limit, because a new escape hatch arrives as a new
-command and is rejected by construction.
+kinds, because a full allowlist of Mathlib's tactics is impractical. The denylist is
+**best-effort and incomplete**. It lists the escapes we have met (core `run_tac`/`by_elab`,
+Mathlib's `eval%`, Qq's `run_tacq`/`by_elabq`, …). It is not the result of a survey of the
+dependencies. Known open class: elaborators in dependencies that evaluate user syntax, such as
+Mathlib's `trace` and `success_if_fail_with_msg` (untested). Such an elaborator would pass
+layer 3. Kernel soundness does not depend on this list: layers 4 and 6 check the resulting
+declarations whatever produced them. The command allowlist does not have this limit. A new
+escape hatch arrives as a new command and is rejected by construction, provided it sits in a
+file the parse audit sees. The import rule above guarantees that for everything `Proven` and
+`Statements` import from the library.
 
-`scripts/test_integrity.sh` is a regression suite of 40 negative tests (one injected violation
+`scripts/test_integrity.sh` is a regression suite of 43 negative tests (one injected violation
 each; serial, about 6–8 min). **It is not a review gate.** The author of a tooling change runs it
 in a fresh clone and reports the exact counts in the PR. Pauli does not rerun the full suite: he
 reproduces individual cases where he doubts a claim. Making it fast is issue #21.
@@ -209,7 +218,7 @@ Quantum/Proven/…              machine-checked results (suggested subdirs below
 Quantum/Conjectures.lean      index: import every Conjectures file here (imports only)
 Quantum/Conjectures/…         named axioms (open hypotheses)
 manuscript/main.tex           LaTeX book; chapters/NN-*.tex; macros.tex; refs.bib
-scripts/check_integrity.sh    integrity checker (5 layers, §2)
+scripts/check_integrity.sh    integrity checker (6 layers, §2)
 scripts/lint_lean.py          token/import lint
 scripts/AxiomAudit.lean.in    body of the generated Lean library audit
 scripts/test_integrity.sh     negative tests for the integrity checker
