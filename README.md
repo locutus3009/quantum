@@ -31,6 +31,14 @@ Every milestone must end in compiled Lean with no `sorry`.
 | 5 | Bridges between any two of 1–4, as Lean `Prop`s: proven or refuted | not started |
 | 6 | Implications of each bridge for 𝒩=8 SUGRA, less SUSY, and chiral matter | not started |
 
+## Working roles
+
+Research proceeds in four roles, described in `CLAUDE.md` §10 and available as Claude Code
+subagents in `.claude/agents/`:
+**Ramanujan** (exact experiments, guessing identities), **Bogolyubov** (finishing proofs in
+Lean), **Grothendieck** (finding the right abstraction, stating bridges), and **Pauli**
+(refutation and precision).
+
 ## Layout
 
 ```
@@ -38,6 +46,8 @@ Quantum/Proven/        fully proven results: no sorry/admit/user axioms (machine
 Quantum/Conjectures/   open hypotheses as named axioms (each listed in CLAUDE.md)
 manuscript/            human-readable LaTeX manuscript (pdflatex + bibtex)
 scripts/               integrity checker and Lean axiom audit
+experiments/           exact-arithmetic data and scripts (Ramanujan role)
+.claude/agents/        role subagents
 LOG.md                 refutations, definition changes, decisions
 CLAUDE.md              detailed working conventions (for humans and AI agents)
 ```

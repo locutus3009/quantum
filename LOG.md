@@ -28,3 +28,15 @@ decision / dead end / infra), **Details**, and **Lean** references if any.
 - Manuscript bibliography style is `alpha` (`alphaurl` is not installed in TeX Live here).
 
 **Lean:** `Quantum.Smoke.zeta_two` (re-export of Mathlib `riemannZeta_two`).
+
+## 2026-12-05 — Research roles
+
+**Kind:** decision
+
+**Details:** Four roles are defined in CLAUDE.md §10: Ramanujan (experiment), Bogolyubov
+(proof), Grothendieck (architecture), and Pauli (critique). Pauli was added beyond the three
+modes named in the hypothesis because refutation is a required output under the integrity
+rules. Subagents are in `.claude/agents/`, and commit messages carry a role tag. The Mathlib
+survey for the role descriptions found convolution on coalgebras and Hopf algebras, pre-Lie
+algebras, free Lie algebras and `RingTheory/Grassmannian`, but no CK rooted trees, positroids,
+word shuffles or polylogarithms. sympy is not installed, so experiments use Python `fractions`.
