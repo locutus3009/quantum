@@ -1,6 +1,6 @@
 # Top-level targets. Run `make check` before every commit.
 PDFLATEX = pdflatex -interaction=nonstopmode -halt-on-error
-.PHONY: all lean check pdf clean-pdf cache
+.PHONY: all lean check test-integrity pdf clean-pdf cache
 all: check pdf
 
 cache:            ## fetch prebuilt Mathlib oleans (run after clone or Mathlib bump)
@@ -11,6 +11,9 @@ lean:
 
 check:            ## build + all integrity rules (see CLAUDE.md)
 	./scripts/check_integrity.sh
+
+test-integrity:   ## negative tests of the integrity tooling (clean worktree, ~2 min)
+	./scripts/test_integrity.sh
 
 pdf: manuscript/main.pdf
 

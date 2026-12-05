@@ -1,33 +1,109 @@
 
 /-!
-Axiom audit body. `scripts/check_integrity.sh` prepends `module` plus `import all M` for every
-module `M` under `Quantum/Proven/` (so private declarations are visible too), writes the result
-to `.lake/AxiomAudit.lean`, and runs it with `lake env lean`.
+# Library audit (body)
 
-Every constant defined in a `Quantum.Proven.*` module, private and auxiliary ones included,
-may depend only on `propext`, `Classical.choice`, `Quot.sound`. `sorry` appears as `sorryAx`.
+`scripts/check_integrity.sh` generates `.lake/AxiomAudit.lean`: `module`, `public import
+Lean.Elab.Command`, `import all M` for every library module `M` (so private declarations are
+visible), the generated lists `expectedModules`, `markerProven`, `markerStmt`, `markerConj`, and
+then this file. Run with `lake env lean .lake/AxiomAudit.lean`. Checks:
+
+1. Every constant in `Quantum.Proven.*` / `Quantum.Statements.*` (private and auxiliary ones
+   included) depends only on `propext`, `Classical.choice`, `Quot.sound`. Fails if no constant
+   is found at all (vacuous pass); prints the count per module.
+2. No module in `Quantum.Proven.*` / `Quantum.Statements.*` has a `Quantum.Conjectures.*`
+   module among its transitive imports.
+3. Orphans: every file under `Quantum/` (`expectedModules`) is reachable from the root `Quantum`.
+4. Prints `REGISTRY_AXIOM <name>` for every axiom declared in `Quantum.Conjectures.*`. The shell
+   script compares these names with CLAUDE.md §6. Private axioms fail.
+5. Manuscript markers: `\proven{n}` must name a public constant in `Quantum.Proven.*`,
+   `\stmt{n}` one in `Quantum.Statements.*`, and `\conj{n}` an axiom in `Quantum.Conjectures.*`.
 -/
 
 open Lean Elab Command
 
 meta def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
-elab "#audit_proven" : command => do
+meta def auditedPrefixes : List Name := [`Quantum.Proven, `Quantum.Statements]
+
+meta def isAudited (m : Name) : Bool := auditedPrefixes.any (·.isPrefixOf m)
+
+meta def moduleOf (env : Environment) (n : Name) : Option Name := do
+  let idx ← env.getModuleIdxFor? n
+  return env.header.moduleNames[idx.toNat]!
+
+/-- Transitive imports of module `start`, computed from the module headers. -/
+meta def transImports (env : Environment) (start : Name) : NameSet := Id.run do
+  let mut idxOf : NameMap Nat := {}
+  for i in [0:env.header.moduleNames.size] do
+    idxOf := idxOf.insert env.header.moduleNames[i]! i
+  let mut seen : NameSet := {}
+  let mut stack : List Name := [start]
+  while !stack.isEmpty do
+    let m := stack.head!
+    stack := stack.tail!
+    let some i := idxOf.find? m | continue
+    for imp in env.header.moduleData[i]!.imports do
+      unless seen.contains imp.module do
+        seen := seen.insert imp.module
+        stack := imp.module :: stack
+  return seen
+
+elab "#audit_library" : command => do
   let env ← getEnv
-  let mut bad : Array (Name × Array Name) := #[]
-  let mut count : Nat := 0
+  let mut errors : Array MessageData := #[]
+  -- 1. axioms
+  let mut perModule : NameMap Nat := {}
+  for m in env.header.moduleNames do
+    if isAudited m then perModule := perModule.insert m 0
   for (n, _) in env.constants.toList do
-    let some idx := env.getModuleIdxFor? n | continue
-    let mod := env.header.moduleNames[idx.toNat]!
-    unless (`Quantum.Proven).isPrefixOf mod do continue
-    count := count + 1
+    let some mod := moduleOf env n | continue
+    unless isAudited mod do continue
+    perModule := perModule.insert mod ((perModule.find? mod).getD 0 + 1)
     let axs ← liftCoreM <| Lean.collectAxioms n
     let extra := axs.filter (fun a => !allowedAxioms.contains a)
-    unless extra.isEmpty do bad := bad.push (n, extra)
-  if bad.isEmpty then
-    logInfo m!"AXIOM AUDIT OK: {count} constants in Quantum.Proven use only standard axioms"
+    unless extra.isEmpty do errors := errors.push m!"AXIOM AUDIT FAIL: {n} depends on {extra}"
+  let total := perModule.foldl (fun acc _ k => acc + k) 0
+  for (m, k) in perModule.toList do
+    logInfo m!"AUDIT module {m}: {k} constants"
+  if total == 0 then
+    errors := errors.push m!"AXIOM AUDIT FAIL: no constants found in audited modules (vacuous)"
+  -- 2. transitive imports
+  for m in env.header.moduleNames do
+    unless isAudited m do continue
+    for imp in (transImports env m).toList do
+      if (`Quantum.Conjectures).isPrefixOf imp then
+        errors := errors.push m!"IMPORT FAIL: {m} transitively imports {imp}"
+  -- 3. orphans
+  let reachable := (transImports env `Quantum).insert `Quantum
+  for m in expectedModules do
+    unless reachable.contains m do
+      errors := errors.push m!"ORPHAN FAIL: {m} is not imported (transitively) by Quantum.lean"
+  -- 4. registry
+  for (n, ci) in env.constants.toList do
+    let some mod := moduleOf env n | continue
+    unless (`Quantum.Conjectures).isPrefixOf mod do continue
+    if let .axiomInfo _ := ci then
+      if isPrivateName n then
+        errors := errors.push m!"REGISTRY FAIL: private axiom {n}; axioms must be public"
+      else
+        logInfo m!"REGISTRY_AXIOM {n}"
+  -- 5. manuscript markers
+  let check (n : Name) (pfx : Name) (wantAxiom : Bool) (marker : String) : Option MessageData :=
+    match env.find? n, moduleOf env n with
+    | some ci, some mod =>
+      if !pfx.isPrefixOf mod then some m!"MARKER FAIL: \\{marker}\{{n}} is defined in {mod}, not {pfx}"
+      else if wantAxiom && !ci.isAxiom then some m!"MARKER FAIL: \\{marker}\{{n}} is not an axiom"
+      else none
+    | _, _ => some m!"MARKER FAIL: \\{marker}\{{n}} does not name a public constant"
+  for n in markerProven do
+    if let some e := check n `Quantum.Proven false "proven" then errors := errors.push e
+  for n in markerStmt do
+    if let some e := check n `Quantum.Statements false "stmt" then errors := errors.push e
+  for n in markerConj do
+    if let some e := check n `Quantum.Conjectures true "conj" then errors := errors.push e
+  if errors.isEmpty then
+    logInfo m!"LIBRARY AUDIT OK: {total} audited constants; {markerProven.length + markerStmt.length + markerConj.length} manuscript markers"
   else
-    for (n, extra) in bad do
-      logError m!"AXIOM AUDIT FAIL: {n} depends on {extra}"
+    for e in errors do logError e
 
-#audit_proven
+#audit_library
