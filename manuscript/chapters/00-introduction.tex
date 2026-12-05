@@ -20,7 +20,7 @@ other on a massive scale. At least four algebraic structures can be read as
     The periods produced by Feynman integrals are conjecturally stable under a motivic
     Galois coaction. This would explain why some numbers appear in amplitudes and others never do.
 \end{enumerate}
-The working hypothesis is that one structure underlies all four. In that structure the
+The working hypothesis is that one structure underlies all four. \informal In that structure the
 ultraviolet finiteness of $\mathcal{N}=8$ supergravity, if true, would follow for a
 transparent reason (compare \cite{BernEtAl2009N8FourLoop,BernEtAl2018N8FiveLoop}).
 
@@ -38,16 +38,20 @@ valid and valuable outcome, for example: ``the structure provably requires maxim
 supersymmetry and cannot accommodate chirality''.
 
 \section{Method and conventions}
-Every mathematical claim in this manuscript carries one of the following markers:
+Every mathematical claim in this manuscript carries either a citation (for established
+literature reported as background) or one of the following markers:
 \begin{itemize}
-  \item \proven{Quantum.X.name}: machine-checked in Lean~4 with Mathlib. It lives under
+  \item \textsf{[Lean: \lean{Quantum.Proven.…}]}, written \texttt{\textbackslash proven\{name\}}: machine-checked in Lean~4 with Mathlib. It lives under
     \lean{Quantum/Proven/} and depends only on the standard axioms (\lean{propext},
     \lean{Classical.choice}, \lean{Quot.sound}).
-  \item \conj{Quantum.Conjectures.name}: stated in Lean as a named axiom under
+  \item \textsf{[Statement: \lean{Quantum.Statements.…}]}, written \texttt{\textbackslash stmt\{name\}}: a precise
+    definition of a claim (a \lean{Prop}), type-checked but neither proven nor assumed. It lives
+    under \lean{Quantum/Statements/}.
+  \item \textsf{[Conjecture: \lean{Quantum.Conjectures.…}]}, written \texttt{\textbackslash conj\{name\}}: stated in Lean as a named axiom under
     \lean{Quantum/Conjectures/}, with status and literature source listed in the project's
     \lean{CLAUDE.md}.
-  \item \refuted{entry}: refuted by an explicit counterexample, recorded in \lean{LOG.md}.
-  \item \informal: discussed in prose only; not yet formalized.
+  \item \textsf{[Refuted]}, written \texttt{\textbackslash refuted\{entry\}}: refuted by an explicit counterexample, recorded in \lean{LOG.md}.
+  \item \textsf{[informal]}, written \texttt{\textbackslash informal}: discussed in prose only; not yet formalized.
 \end{itemize}
 
 \section{Four modes of work}

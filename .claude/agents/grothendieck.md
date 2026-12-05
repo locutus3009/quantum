@@ -25,9 +25,13 @@ Work in this order:
    positive geometry, a comodule over a coaction? Search Mathlib first
    (`grep -r` in `.lake/packages/mathlib/Mathlib`), then the literature.
    Reuse, do not reinvent.
-3. State. Write the definitions and the bridge as Lean `def …Statement : Prop`.
-   They must type-check (`lake env lean`). Give at least one concrete instance
-   in Lean, proven or at least computed by `#eval`.
+3. State. Write the definitions and the bridge as Lean `def …Statement : Prop`
+   in `Quantum/Statements/<Area>/` (definitions only, no theorems; add the file
+   to `Quantum/Statements.lean`). They must type-check (`make check`). Give a
+   concrete instance **as a Lean term**, `example : MyStatement (instance) := …`,
+   in `Quantum/Proven/` (or a skeleton in `wip/` for Bogolyubov to finish).
+   `#eval` output does not count, and it rarely works on noncomputable Mathlib
+   structures anyway.
 4. Recover. Show which known theorems become special cases (e.g. Milnor–Moore
    or Chapoton–Livernet for the CK algebra, the BCJ relations from a kinematic
    algebra, Brown's coaction on MZVs). A framework that recovers nothing
@@ -37,13 +41,16 @@ Work in this order:
    Say which North Star item (§1, Milestone 6 (a)/(b)/(c)) it bears on.
 
 Label the output, one of:
-- "Framework": definitions, an instance, a recovered known result, and a
-  testable prediction.
+- "Framework": definitions, a proven `example : Statement (instance)`, a
+  recovered known result, and a testable prediction.
 - "Dictionary": a renaming that identifies structures without new
   consequences. Say so honestly; Pauli will anyway.
-- "Sketch": not yet type-checked, or missing an instance.
+- "Sketch": not yet type-checked, or the instance is not yet a proven Lean term.
 
 Generalize only as far as Lean can instantiate. Prefer universal properties to
 formulas. If a definition must change, log the change and the reason in LOG.md;
 never weaken it to make a proof easier. Write the overview into the
 manuscript (chapters 05–06 for bridges).
+
+Never commit, push, or comment on GitHub. Return your artifacts and verdict
+to the caller; the main session commits on a branch and opens the PR (CLAUDE.md §3).

@@ -40,7 +40,7 @@ results** by how much they constrain or advance it. A clean obstruction is valua
 | 1 | Connes–Kreimer: Hopf algebra of rooted trees / Feynman graphs, coproduct, antipode, Birkhoff decomposition of characters | not started | — | ch. 01 |
 | 2 | Colour–kinematics: tree-level BCJ relations for small n; the kinematic algebra of self-dual YM (area-preserving diffeos, Monteiro–O'Connell) | not started | — | ch. 02 |
 | 3 | Positive geometry: canonical forms of simplices and polytopes; amplituhedron in simplest cases (m=1, or n=4) | not started | — | ch. 03 |
-| 4 | Motivic: MZVs, Goncharov–Brown coaction, known identities checked formally | smoke test only | `Quantum/Proven/Smoke.lean` | ch. 04 |
+| 4 | Motivic: MZVs, Goncharov–Brown coaction, known identities checked formally | toolchain smoke test only (ζ(2)=π²/6) | `Quantum/Proven/Smoke.lean` | ch. 04 |
 | 5 | Bridges: precise `Prop`s connecting any two of 1–4; prove what can be proved, refute by explicit counterexample | not started | — | ch. 05 |
 | 6 | Toward North Star: for each bridge, implications for (a) UV of 𝒩=8 SUGRA, (b) less SUSY, (c) chiral matter; where each breaks | not started | — | ch. 06 |
 
@@ -49,7 +49,14 @@ Keep this table, the one in `README.md`, and the manuscript chapter "Status" sec
 ## 2. Integrity rules (non-negotiable)
 
 - `Quantum/Proven/` contains no `sorry`, `admit`, or user-declared `axiom`, directly or
-  transitively. It must **not import** `Quantum.Conjectures`.
+  transitively. It must **not import** `Quantum.Conjectures` (directly or transitively).
+- `Quantum/Statements/` holds precise claims as `def …Statement : Prop` (and the definitions
+  they need): **definitions only, no theorems, no axioms, no `sorry`**. It is audited like
+  `Proven`, may be imported by both `Proven` and `Conjectures`, and imports neither of them.
+  Any role may write here.
+- `Proven/` and `Statements/` are pure mathematics: no metaprogramming (`elab`, `macro`,
+  `syntax`, `meta`, `#eval`, `run_cmd`, `unsafe`, `extern`, `implemented_by`, `initialize`,
+  `debug.skipKernelTC`, `native_decide`). These are routes around the kernel.
 - Open hypotheses live in `Quantum/Conjectures/` as **named axioms**. Each is listed in §6
   below with its status and literature source.
 - **Never weaken a definition to make a proof go through.** If a definition changes, record
@@ -60,13 +67,26 @@ Keep this table, the one in `README.md`, and the manuscript chapter "Status" sec
   `Bialgebra`, `Coalgebra`, `LieAlgebra`, `TensorProduct`, `MvPolynomial`, `FreeAlgebra`,
   convolution product, `riemannZeta`. Search Mathlib before defining anything.
 
-Enforcement: `make check` (= `scripts/check_integrity.sh`) does the following:
-1. greps that `Quantum/Proven` does not import `Quantum.Conjectures`;
-2. checks that every `axiom` under `Quantum/Conjectures` is named in this file (in backticks);
-3. runs `lake build`, and fails on any ``declaration uses `sorry` `` warning;
-4. runs the **axiom audit**. It generates `.lake/AxiomAudit.lean` = `module` + `import all` of
-   every `Quantum/Proven` module + `scripts/AxiomAudit.lean.in`, and checks that every
-   constant (private ones included) uses only `propext`, `Classical.choice`, `Quot.sound`.
+Enforcement: `make check` (= `scripts/check_integrity.sh`) has five independent layers:
+1. **Lint** (`scripts/lint_lean.py`; comments and strings are stripped first): token bans
+   per directory (above), forbidden imports in any syntax (`public`/`meta`/`all` variants, root
+   `Quantum`), public-only axioms in `Conjectures`, and index files containing only imports.
+2. **Build**: `lake build`, failing on any ``declaration uses `sorry` `` warning.
+3. **Lean library audit**: generated `.lake/AxiomAudit.lean` = `import all` of every library
+   module + `scripts/AxiomAudit.lean.in`. It checks:
+   - every constant in `Proven`/`Statements`, private ones included, uses only `propext`,
+     `Classical.choice`, `Quot.sound`;
+   - the audit fails if it found no constants at all, and it prints counts per module;
+   - no `Proven`/`Statements` module has `Quantum.Conjectures.*` in its *transitive* imports;
+   - every file under `Quantum/` is reachable from `Quantum.lean` (no orphans);
+   - manuscript markers name real constants in the right place (§7).
+4. **Registry**: the fully qualified axioms of `Quantum.Conjectures.*`, collected from the Lean
+   environment, must equal the first column of the §6 table, parsed from that table only.
+5. **Kernel re-check**: `leanchecker` (bundled with Lean 4.36) replays every non-index module
+   through the kernel. It catches declarations that were added without kernel checking.
+
+`scripts/test_integrity.sh` is a regression suite of 14 negative tests (one injected violation
+each, about 2 min). **Run it whenever the integrity tooling changes.**
 
 **Run `make check` before every commit. Never commit a failing check.**
 
@@ -85,16 +105,23 @@ Enforcement: `make check` (= `scripts/check_integrity.sh`) does the following:
 - TeX: `pdflatex` + `bibtex` (TeX Live 2026). **Not available:** `latexmk`, `biber`, and the
   `alphaurl` style. Use BibTeX with `alpha`, not biblatex.
 - Other tools present: `git`, `gh`, `python3`, `curl`.
-- Remote: `git@github.com:locutus3009/quantum.git`, branch `main`. The repository is public
-  (GPLv3). Committing and pushing directly to `main` is authorized. End commit messages with
-  the attribution line required by the harness.
+- Remote: `git@github.com:locutus3009/quantum.git`. The repository is public (GPLv3).
+- **`main` is protected: changes land only through pull requests.** Work on a branch
+  (`<kind>/<topic>`, e.g. `m1/ck-coproduct`, `fix/issue-3`), and push the branch freely. Open a
+  PR with `gh pr create`; reference issues with `Closes #N`. Before merge, the PR needs a green
+  `make check` and a Pauli review (§8). The maintainer merges; do not merge your own PR unless
+  the maintainer explicitly asks. End commit messages with the attribution line required by
+  the harness.
+- Only the main session commits, pushes, and talks to GitHub. **Subagents never commit, push,
+  or comment on GitHub**: they return artifacts and verdicts to the caller.
 
 ### Commands
 
 ```sh
 make cache   # fetch Mathlib oleans
 make lean    # lake build
-make check   # build + integrity rules + axiom audit  (required before commit)
+make check   # lint + build + Lean audit + registry + leanchecker  (required before commit)
+make test-integrity   # negative tests of the integrity tooling (when tooling changes)
 make pdf     # manuscript/main.pdf (pdflatex, bibtex, pdflatex ×2)
 lake env lean path/to/File.lean   # check a single file
 ```
@@ -103,24 +130,30 @@ lake env lean path/to/File.lean   # check a single file
 
 ```
 lakefile.toml, lean-toolchain, lake-manifest.json
-Quantum.lean                  root; imports Quantum.Proven and Quantum.Conjectures
-Quantum/Proven.lean           index: import every Proven file here
+Quantum.lean                  root; imports Statements, Proven, Conjectures (imports only)
+Quantum/Statements.lean       index: import every Statements file here (imports only)
+Quantum/Statements/…          precise claims: `def …Statement : Prop`; definitions only
+Quantum/Proven.lean           index: import every Proven file here (imports only)
 Quantum/Proven/…              machine-checked results (suggested subdirs below)
-Quantum/Conjectures.lean      index: import every Conjectures file here
+Quantum/Conjectures.lean      index: import every Conjectures file here (imports only)
 Quantum/Conjectures/…         named axioms (open hypotheses)
 manuscript/main.tex           LaTeX book; chapters/NN-*.tex; macros.tex; refs.bib
-scripts/check_integrity.sh    integrity checker
-scripts/AxiomAudit.lean.in    body of the generated axiom audit
+scripts/check_integrity.sh    integrity checker (5 layers, §2)
+scripts/lint_lean.py          token/import lint
+scripts/AxiomAudit.lean.in    body of the generated Lean library audit
+scripts/test_integrity.sh     negative tests for the integrity checker
 LOG.md                        refutations, definition changes, decisions (append-only)
 wip/                          proof skeletons with `sorry` (not in the library; `lake env lean wip/X.lean`)
-experiments/<area>/           Ramanujan-role scripts and data (exact arithmetic), with reproduction notes
+experiments/<area>/           Ramanujan-role scripts and data (exact arithmetic), with reproduction notes;
+                              PREDICTIONS.md per area (§10.1)
 .claude/agents/               role subagents (ramanujan, bogolyubov, grothendieck, pauli); see §10
 ```
 
 Planned subdirectories (create them as you go):
 `Quantum/Proven/{ConnesKreimer,ColorKinematics,PositiveGeometry,Motivic,Bridges,NorthStar}/`,
-and the same names under `Quantum/Conjectures/`. A new file must be added to the matching
-index file (`Quantum/Proven.lean` or `Quantum/Conjectures.lean`), or it will not be built or audited.
+and the same names under `Quantum/Statements/` and `Quantum/Conjectures/`. A new file must be
+added to the matching index file, or `lake build` will not build it. `make check` then fails
+with `ORPHAN FAIL`.
 
 ## 5. Lean conventions and known gotchas
 
@@ -128,9 +161,10 @@ index file (`Quantum/Proven.lean` or `Quantum/Conjectures.lean`), or it will not
   uses `public import …`. Declarations are **private by default**: in `Proven` files, wrap
   content in `public section` … `end` so other files can use it. Add `@[expose]` (or
   `@[expose] public section`) when downstream proofs must unfold a definition.
-- Helpers used inside an `elab` in a module must be `meta def`.
-- `native_decide` is **forbidden** in `Proven/`: it adds the axiom `Lean.ofReduceBool`, and the
-  audit fails. Use `decide` (with `set_option maxRecDepth` if needed) or a real proof. It is
+- Helpers used inside an `elab` in a module must be `meta def`. (This applies only to tooling;
+  metaprogramming is banned in the library, §2.)
+- `native_decide` is **forbidden** in `Proven/` and `Statements/`: it adds the axiom
+  `Lean.ofReduceBool`, and both the lint and the audit fail. Use `decide` (with `set_option maxRecDepth` if needed) or a real proof. It is
   fine in `wip/` and `experiments/`.
 - `autoImplicit` is off (set in `lakefile.toml`).
 - Namespaces: `Quantum.<Area>.…`. One topic per file. Each file opens with a module docstring
@@ -140,10 +174,14 @@ index file (`Quantum/Proven.lean` or `Quantum/Conjectures.lean`), or it will not
   `riemannZeta_two` is in `Mathlib.NumberTheory.LSeries.HurwitzZetaValues`.
   `HopfAlgebra` is in `Mathlib.RingTheory.HopfAlgebra.Basic`.
 - Lean prints the sorry warning as ``declaration uses `sorry` `` (backticks).
-- Conjecture files: `axiom Quantum.Conjectures.<Area>.<name> : <Prop>`, with a docstring
-  giving the source. Prefer to state the conjecture as a `def …Statement : Prop` in
-  `Proven` (so it is type-checked and reusable), then add `axiom name : …Statement` in
-  `Conjectures`.
+- Statements and conjectures: state the claim as `def Quantum.Statements.<Area>.<name>Statement
+  : Prop` in `Quantum/Statements/` (type-checked, reusable, importable by `Proven` for proofs
+  or refutations), then add `axiom Quantum.Conjectures.<Area>.<name> : <…>Statement` in
+  `Quantum/Conjectures/` with a docstring giving the source. Register it in §6 under its
+  **fully qualified** name. Axioms must be public.
+- `leanchecker` (`/opt/lean/bin/leanchecker`, run via `lake env`) segfaults on
+  declaration-free modules (the index files). That is why index files must contain only imports.
+- Lean `info:` messages from `lake env lean` are printed without a file prefix.
 - Remove `Quantum/Proven/Smoke.lean` once real content exists. Update the manuscript
   reference in ch. 04 when you do.
 
@@ -161,9 +199,19 @@ source. Status values: `open`, `believed true`, `evidence against`, `refuted (se
 `manuscript/` holds a human-readable book that accompanies the Lean code. It may become
 large. Conventions:
 - One chapter per milestone (`chapters/0N-*.tex`); add sections and chapters freely.
-- Every mathematical claim carries one marker from `macros.tex`:
-  `\proven{Lean.name}`, `\conj{Lean.name}`, `\refuted{LOG entry}`, or `\informal`.
-  The Lean names must exist; update the markers when status changes.
+- Every mathematical claim carries a marker from `macros.tex`, **or** a citation (`\cite`)
+  when it is established literature reported as background:
+  - `\proven{Name}`: a public constant in `Quantum.Proven.*`;
+  - `\stmt{Name}`: a public definition in `Quantum.Statements.*`;
+  - `\conj{Name}`: an axiom in `Quantum.Conjectures.*`;
+  - `\refuted{LOG entry}`;
+  - `\informal`.
+  `make check` verifies the Lean names of `\proven`, `\stmt` and `\conj` (fully qualified,
+  no spaces). Update the markers when status changes. Do not write a marker macro with a
+  placeholder argument, even in explanatory text: write `\textbackslash proven` instead.
+- Spelling: the person and the role are **Bogolyubov**. Theorem and object names keep the
+  literature's **Bogoliubov** (Bogoliubov–Parasiuk, Bogoliubov transformation, BPHZ). Both are
+  intentional; do not "fix" one into the other.
 - Citations go in `refs.bib`, using BibTeX keys `AuthorYEAR…`. Verify bibliographic data
   (arXiv id, journal, year) before adding an entry. Mark unverified entries with
   `note = {UNVERIFIED}`.
@@ -172,22 +220,32 @@ large. Conventions:
 
 ## 8. Workflow per session
 
-1. `git pull`. Read this file and the tail of `LOG.md`.
-2. Pick the next item from §9 ("Current state / next steps") and choose a role from §10.
+1. `git switch main && git pull`. Read this file, the tail of `LOG.md`, and the open issues
+   and PRs (`gh issue list`, `gh pr list`).
+2. Create a branch. Pick the next item from §9 or an open issue, and choose a role from §10.
 3. Search Mathlib first, then formalize. Write the matching manuscript section as you go.
-4. Run `make check` and `make pdf`.
+4. Run `make check` and `make pdf` (and `make test-integrity` if the tooling changed).
 5. Update the milestone tables (here and in `README.md`), the conjecture registry, `LOG.md`,
    and §9.
-6. Commit with a descriptive message, then push.
+6. Commit (role tag, §10), push the branch, and open a PR (`gh pr create`, `Closes #N`).
+7. **Pauli review of the PR.** Spawn the `pauli` subagent with only the PR number and the
+   branch, not your reasoning (§10.4). Post its verdict on the PR with `gh pr comment`, append
+   it to `LOG.md` (Kind: `verdict`) in a follow-up commit, and address it: fix, narrow the
+   claim, or record why not. A "Ganz falsch"/"Falsch" verdict on a claim blocks the claim, not
+   necessarily the PR. The PR may still land if it records the refutation.
+8. The maintainer merges.
 
 ## 9. Current state / next steps
 
 _Last updated: 2026-12-05._
 
-- Research roles defined (§10) with subagents in `.claude/agents/`.
-
-- Done: toolchain verified (Lean 4.36.0, Mathlib v4.36.0 cache, pdflatex, bibtex, gh);
-  scaffold, integrity checker, axiom audit (with negative tests), manuscript skeleton.
+- Done: toolchain verified (Lean 4.36.0, Mathlib v4.36.0 cache, pdflatex, bibtex, gh,
+  leanchecker); scaffold; manuscript skeleton; research roles (§10) with subagents.
+- Done (issue #1): the integrity tooling hardened to five layers with 14 negative tests;
+  `Quantum/Statements/` added; Pauli made read-only, independent, and the PR reviewer;
+  subagents never commit; no-go theorems listed with their hypotheses; bibliography extended
+  and verified.
+- `main` is protected; all work goes through PRs (§3, §8).
 - Next, Milestone 1: survey Mathlib for rooted trees / planar forests and Hopf algebra
   infrastructure (`Coalgebra`, `Bialgebra`, `HopfAlgebra`, convolution). Then define the
   Connes–Kreimer Hopf algebra of rooted trees (Butcher–Connes–Kreimer), its coproduct via
@@ -199,8 +257,8 @@ _Last updated: 2026-12-05._
 
 The hypothesis names three modes of thought. We add a fourth, the critic, because the
 integrity rules make refutation a first-class output. Work is done **in one role at a time**:
-say which role you are in, produce that role's artifacts, and hand off. Commit messages start
-with the role tag, e.g. `[ramanujan] tabulate antipode on trees up to 6 vertices`.
+say which role you are in, produce that role's artifacts, and hand off. Subagents return
+artifacts to the main session, which alone commits (§3). Commit messages start with the role tag, e.g. `[ramanujan] tabulate antipode on trees up to 6 vertices`.
 Infrastructure and documentation commits use `[infra]` / `[docs]`.
 
 The historical notes below describe *style*, not authority. No result is accepted because "a
@@ -230,10 +288,15 @@ powerful, **and every guess must be marked as a guess and tested.**
   only; there is no sympy). **No floating-point equalities**: a numerical match is
   evidence, never a result. Put scripts in `experiments/<area>/` and record the commands
   needed to reproduce each table.
-- Outputs: (1) data tables plus reproduction scripts; (2) candidate statements written as
-  Lean `def …Statement : Prop` with the evidence in the docstring; (3) at most a
-  `Conjectures/` axiom, registered in §6 as `open` with source "experiment, <script>".
-- Never: put anything in `Proven/` without a proof, or present a guess as a theorem.
+- Outputs: (1) data tables plus reproduction scripts; (2) candidate statements as Lean
+  `def …Statement : Prop` in `Quantum/Statements/`, with the evidence in the docstring;
+  (3) at most a `Conjectures/` axiom, registered in §6 as `open` with source "experiment, <script>".
+- **Predictions are recorded before the test.** Write the prediction to
+  `experiments/<area>/PREDICTIONS.md` and return. The main session commits it, and only then is
+  the computation that tests it run (a second invocation). A finding is "Theorem-shaped" only
+  if the prediction commit precedes the data commit in git history. Within a single run, the
+  best possible label is "Pattern".
+- Never: put anything in `Proven/`, or present a guess as a theorem.
 - Hands off to Grothendieck (find the right framework) or directly to Bogolyubov (prove it).
 
 ### 10.2 Bogolyubov — the technician (carries it to completion)
@@ -255,6 +318,7 @@ divergences, the bookkeeping must actually be **finished**.
 - Method: split into small lemmas; prove the special case first, then generalize; reuse
   Mathlib (`Coalgebra`, `Bialgebra`, `HopfAlgebra`, `RingTheory/*/Convolution.lean`,
   `TensorProduct`, `LaurentSeries`, `PowerSeries`). Write down what was hard in `LOG.md`.
+- Works in `wip/` (skeletons with `sorry`), then moves finished proofs to `Proven/`.
 - Never: weaken a definition, change a statement to make it provable without logging it, or
   leave a `sorry` in `Proven/`. If a statement is false, hand it to Pauli with the failed case.
 - Writes the manuscript proof sketch next to each completed formalization.
@@ -281,7 +345,9 @@ statement becomes forced; prefer universal properties to formulas.
 - Outputs: definitions, `Statement` props, the dependency map among the four areas, and the
   overview sections of manuscript chapters 05–06.
 - Never: introduce an abstraction that has no example computed by Ramanujan, or that cannot
-  be instantiated in Lean. Every abstract statement ships with at least one concrete instance.
+  be instantiated in Lean. Every abstract statement ships with a concrete instance **as a Lean
+  term**, `example : MyStatement (concrete instance) := …`, in `Proven/`. `#eval` output is
+  not enough. Without such a term the label is "Sketch".
 
 ### 10.4 Pauli — the critic (refutes, demands precision)
 
@@ -298,8 +364,16 @@ mode of this project.**
   SUSY, planarity, or masslessness; parity/chirality (4D 𝒩=8 supergravity is non-chiral);
   dimension-dependence of UV statements (e.g. the critical dimension found for 𝒩=8 at five
   loops); and statements that hold only up to unspecified "technical details".
-- Refutations: a formal counterexample in `Proven/` where feasible, an entry in `LOG.md`
-  (mandatory), and §6 status updated to `refuted (see LOG.md)`.
+- **Read-only.** Pauli returns a structured verdict and edits nothing: no files, no LOG.md,
+  no registry, no GitHub. The caller posts it on the PR, appends it to LOG.md, updates §6 to
+  `refuted (see LOG.md)` where applicable, and asks Bogolyubov to formalize a counterexample in
+  `Proven/` where feasible. A critic that edits the registry it judges has a conflict of interest.
+- **Independent.** Pauli judges only artifacts: files, Lean, LOG.md, git history, PR diffs.
+  **When invoking Pauli, pass only paths, commit hashes, or PR numbers, never your reasoning.**
+  A claim that is not written down in the repository is "Nicht einmal falsch".
+- **PR reviewer.** Every PR gets a Pauli review before merge (§8).
+- No-go theorems are applied only after checking their **hypotheses**. The list with
+  hypotheses, and the project-specific killers, are in `.claude/agents/pauli.md`.
 - Reviews Milestone 6: for each bridge, writes where implications (a)/(b)/(c) break.
 - Audits rigor: is a `Statement` too weak to mean anything, or does it hold trivially (e.g.
   over the zero ring or the empty case)? Has a definition been quietly weakened? Is a
@@ -319,10 +393,10 @@ commit messages, e.g. `[pauli] Falsch: CK–BCJ bridge fails at n=5`.
 | Grothendieck | "Framework" · "Dictionary" · "Sketch" |
 | Pauli | "Ganz falsch" · "Falsch" · "Nicht einmal falsch" · "Not obviously wrong" (always log) |
 
-Pauli's checks, in order: formal honesty, then no-go theorems (Coleman–Mandula,
-Haag–Łopuszański–Sohnius, Weinberg–Witten, anomaly cancellation, Nielsen–Ninomiya,
-Distler–Garibaldi, unitarity/locality), then content, falsifiability, and the North Star.
-**Pauli reviews every new bridge, conjecture, or "unifying" claim before further work builds on it.**
+Pauli's checks, in order: formal honesty, then no-go theorems (each applied only after its
+hypotheses are checked), then the project-specific killers, content, falsifiability, and the
+North Star. **Pauli reviews every PR, and every new bridge, conjecture, or "unifying" claim,
+before further work builds on it.**
 
 ### 10.6 The cycle
 

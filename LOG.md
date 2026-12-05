@@ -51,3 +51,38 @@ text is the user's, with pointers added to `make check`, the `native_decide` ban
 §6 status update. Ramanujan, Bogolyubov and Grothendieck were written to match it. Added
 `wip/` (sorry-allowed skeletons outside the library) and `experiments/`. CLAUDE.md §10.5
 lists every role's verdict labels.
+
+## 2026-12-05 — Issue #1: integrity holes fixed, roles made consistent
+
+**Kind:** infra / decision
+
+**Details:**
+- **A1–A2 (confirmed).** The old import grep missed `public import`, and the old axiom grep
+  missed `private`, `protected` and `@[attr]` axioms and compared short names against CLAUDE.md
+  prose. Replaced by a comment-stripping lint (`scripts/lint_lean.py`), a Lean-level
+  transitive-import check, and a registry comparison of fully qualified names collected from
+  the environment against the §6 table only.
+- **A3 (confirmed by exploit).** A `False` theorem added through an `elab` with
+  `debug.skipKernelTC`, plus a theorem `(1:ℕ)=2` built on it, **passed the old `make check` and
+  the axiom audit** (`collectAxioms` reports only axioms). Two fixes: the lint bans
+  metaprogramming in `Proven`/`Statements`, and `leanchecker` (bundled in `/opt/lean/bin`)
+  re-checks every non-index module in the kernel and rejects the exploit ("has type Nat but is
+  expected to have type False").
+- **leanchecker quirk.** It segfaults (rc 139) on declaration-free modules, i.e. the index
+  files. So the index files are restricted to imports (lint) and skipped by leanchecker.
+- **A4–A6.** The audit now fails when it finds no constants, prints counts per module,
+  detects orphan files, and checks manuscript markers (`\proven`, `\stmt`, `\conj`). The
+  introduction's illustrative markers were placeholders and failed the check, so they were
+  rewritten as plain text.
+- **Tests.** `scripts/test_integrity.sh` has 14 negative tests, all passing. The deeper layers
+  are tested with the lint disabled (`SKIP_LINT=1`, test-only).
+- **B1.** Added `Quantum/Statements/` (definitions only). **B2.** Pauli is read-only (option a):
+  the caller records verdicts. **B3.** Bogolyubov has an explicit `tools:` line.
+- **C1–C5.** Pauli receives only artifacts. No-go theorems are listed with their hypotheses,
+  plus project-specific killers. Ramanujan predictions must be committed before the test.
+  Grothendieck instances must be Lean terms. Subagents never commit.
+- **D1–D4.** Background claims may carry a citation instead of a marker. The
+  Bogolyubov/Bogoliubov spelling is documented. The bibliography is extended (12 entries
+  verified against Crossref/arXiv; Cartier DOI added). The milestone-4 wording is unified.
+- **Workflow.** At the maintainer's request, `main` is protected and all changes go through PRs,
+  with a Pauli review of every PR before merge.
